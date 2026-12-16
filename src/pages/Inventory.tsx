@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { SlidersHorizontal, X, Search } from 'lucide-react'
+import { Check, SlidersHorizontal, X, Search } from 'lucide-react'
 import { CARS, belowFipe, bodyOf } from '../data/cars'
 import { BODY_LABEL, type BodyType } from '../data/models'
 import { CarCard } from '../components/CarCard'
 import { BrandMark } from '../components/BrandMark'
+import { BodyIcon } from '../components/BodyIcon'
 import { SortMenu } from '../components/SortMenu'
 import { km, money } from '../lib/format'
 
@@ -34,7 +35,17 @@ const YEAR_MAX = Math.max(...CARS.map((c) => c.yearModel))
 const BRANDS = Object.entries(CARS.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.brand]: (acc[c.brand] ?? 0) + 1 }), {}))
   .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
 const BODIES = (Object.keys(BODY_LABEL) as BodyType[]).filter((b) => CARS.some((c) => bodyOf(c) === b))
+const FUELS = ['Flex', 'Diesel', 'Gasolina', 'Híbrido'].filter((f) => CARS.some((c) => c.fuel === f))
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const transOf = (c: (typeof CARS)[number]) => (c.transmission === 'Manual' ? 'Manual' : 'Automático')
+type Faceta = 'q' | 'body' | 'brand' | 'price' | 'km' | 'year' | 'trans' | 'fuel'
+
+/** Conta quantos carros cada opção teria: contagem por valor. */
+function contar<T extends string>(cars: typeof CARS, valor: (c: (typeof CARS)[number]) => T) {
+  const m = new Map<T, number>()
+  cars.forEach((c) => m.set(valor(c), (m.get(valor(c)) ?? 0) + 1))
+  return (k: T) => m.get(k) ?? 0
+}
 
 export default function Inventory() {
   const [sp, setSp] = useSearchParams()
@@ -58,19 +69,35 @@ export default function Inventory() {
     setSp(next, { replace: true })
   }
 
-  const list = useMemo(() => {
+  /**
+   * Busca facetada: `passa(c, f)` aplica todos os filtros menos o da faceta `f`.
+   * Assim a contagem de cada marca/carroceria/câmbio/combustível já considera os outros filtros
+   * (escolheu SUV: a marca que não tem SUV mostra 0 e fica desabilitada).
+   */
+  const passa = useMemo(() => {
     const terms = norm(q).split(/\s+/).filter(Boolean)
-    const r = CARS.filter((c) => {
+    return (c: (typeof CARS)[number], exceto?: Faceta) => {
       const hay = norm(`${c.brand} ${c.model} ${c.version} ${BODY_LABEL[bodyOf(c)]} ${c.fuel} ${c.transmission} ${c.colorName}`)
       return (
-        terms.every((t) => hay.includes(t)) &&
-        (!body || bodyOf(c) === body) &&
-        (!brand || c.brand === brand) &&
-        c.price > min && c.price <= max && c.km <= kmMax && c.yearModel >= yearMin &&
-        (!trans || (trans === 'Automático' ? c.transmission !== 'Manual' : c.transmission === 'Manual')) &&
-        (!fuel || c.fuel === fuel)
+        (exceto === 'q' || terms.every((t) => hay.includes(t))) &&
+        (exceto === 'body' || !body || bodyOf(c) === body) &&
+        (exceto === 'brand' || !brand || c.brand === brand) &&
+        (exceto === 'price' || (c.price > min && c.price <= max)) &&
+        (exceto === 'km' || c.km <= kmMax) &&
+        (exceto === 'year' || c.yearModel >= yearMin) &&
+        (exceto === 'trans' || !trans || transOf(c) === trans) &&
+        (exceto === 'fuel' || !fuel || c.fuel === fuel)
       )
-    })
+    }
+  }, [q, body, brand, min, max, kmMax, yearMin, trans, fuel])
+  const nMarca = useMemo(() => contar(CARS.filter((c) => passa(c, 'brand')), (c) => c.brand), [passa])
+  const nCarroceria = useMemo(() => contar(CARS.filter((c) => passa(c, 'body')), (c) => bodyOf(c)), [passa])
+  const totalCarrocerias = useMemo(() => CARS.filter((c) => passa(c, 'body')).length, [passa])
+  const nCambio = useMemo(() => contar(CARS.filter((c) => passa(c, 'trans')), transOf), [passa])
+  const nCombustivel = useMemo(() => contar(CARS.filter((c) => passa(c, 'fuel')), (c) => c.fuel), [passa])
+
+  const list = useMemo(() => {
+    const r = CARS.filter((c) => passa(c))
     const by: Record<Sort, (a: typeof CARS[0], b: typeof CARS[0]) => number> = {
       recent: (a, b) => b.addedAt.localeCompare(a.addedAt),
       'price-asc': (a, b) => a.price - b.price,
@@ -80,10 +107,11 @@ export default function Inventory() {
       year: (a, b) => b.yearModel - a.yearModel,
     }
     return r.sort(by[sort])
-  }, [q, body, brand, min, max, kmMax, yearMin, trans, fuel, sort])
+  }, [passa, sort])
 
   const chips: { k: string[]; label: string }[] = [
     q && { k: ['q'], label: `“${q}”` },
+    body && { k: ['body'], label: BODY_LABEL[body] },
     brand && { k: ['brand'], label: brand },
     (sp.get('min') || sp.get('max')) && { k: ['min', 'max'], label: min ? `${money(min)} a ${money(max)}` : `até ${money(max)}` },
     sp.get('km') && { k: ['km'], label: `até ${km(kmMax)}` },
@@ -94,21 +122,44 @@ export default function Inventory() {
   const clear = (keys: string[]) => { const next = new URLSearchParams(sp); keys.forEach((k) => next.delete(k)); setSp(next, { replace: true }) }
 
   const pill = (active: boolean) => `chip ${active ? 'border-night! bg-night! text-white!' : ''}`
+  /** opção sem carro com os outros filtros: cinza e sem clique (a selecionada sempre pode ser desmarcada) */
+  const pillF = (active: boolean, n: number) => `${pill(active)} ${!active && n === 0 ? 'pointer-events-none opacity-35' : ''}`
+  const tile = (on: boolean, vazio: boolean) =>
+    `group relative flex flex-col items-center gap-2 rounded-2xl border bg-white px-1.5 pb-2.5 pt-3.5 transition ${on ? 'border-night ring-1 ring-night' : vazio ? 'cursor-not-allowed border-line opacity-40 grayscale' : 'border-line hover:border-night/40 hover:shadow-soft'}`
+  const marcado = <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-night text-white"><Check className="size-2.5" strokeWidth={3} /></span>
 
   const filters = (
     <div className="space-y-8">
       <div>
+        <div className="eyebrow text-muted">Carroceria</div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {BODIES.map((b) => {
+            const on = body === b, count = nCarroceria(b), vazio = !on && count === 0
+            return (
+              <button key={b} type="button" aria-pressed={on} disabled={vazio} title={vazio ? `${BODY_LABEL[b]}: nenhum carro com os filtros atuais` : undefined} onClick={() => set('body', on ? null : b)} className={tile(on, vazio)}>
+                {on && marcado}
+                <BodyIcon body={b} className={`h-8 w-[72px] ${on ? 'text-night' : 'text-night/70'}`} />
+                <span className="flex items-baseline gap-1 text-[12.5px] leading-none">
+                  <span className={on ? 'font-semibold' : 'font-medium text-night/80'}>{BODY_LABEL[b]}</span>
+                  <span className="num text-[11px] text-muted">{count}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <div>
         <div className="eyebrow text-muted">Marca</div>
         <div className="mt-3 grid grid-cols-3 gap-2">
-          {BRANDS.map(([b, count]) => {
-            const on = brand === b
+          {BRANDS.map(([b]) => {
+            const on = brand === b, count = nMarca(b), vazio = !on && count === 0
             return (
-              <button key={b} type="button" aria-pressed={on} title={`${b} · ${count} ${count > 1 ? 'carros' : 'carro'}`} onClick={() => set('brand', on ? null : b)}
-                className={`group flex flex-col items-center gap-2 rounded-2xl border px-1.5 pb-2.5 pt-3.5 transition ${on ? 'border-night bg-night text-white' : 'border-line bg-white text-night/75 hover:border-night/40 hover:text-night'}`}>
-                <BrandMark brand={b} className="size-8 transition group-hover:scale-105" />
-                <span className="flex w-full items-baseline justify-center gap-1 text-[12px] font-medium leading-none">
-                  <span className="truncate">{b}</span>
-                  <span className={`num text-[11px] ${on ? 'text-white/55' : 'text-muted'}`}>{count}</span>
+              <button key={b} type="button" aria-pressed={on} disabled={vazio} title={vazio ? `${b}: nenhum carro com os filtros atuais` : `${b} · ${count} ${count === 1 ? 'carro' : 'carros'}`} onClick={() => set('brand', on ? null : b)} className={tile(on, vazio)}>
+                {on && marcado}
+                <BrandMark brand={b} colored className={`size-8 transition ${vazio ? '' : 'group-hover:scale-105'}`} />
+                <span className="flex w-full items-baseline justify-center gap-1 text-[12px] leading-none">
+                  <span className={`truncate ${on ? 'font-semibold' : 'font-medium text-night/80'}`}>{b}</span>
+                  <span className="num text-[11px] text-muted">{count}</span>
                 </span>
               </button>
             )
@@ -130,14 +181,20 @@ export default function Inventory() {
       <div>
         <div className="eyebrow text-muted">Câmbio</div>
         <div className="mt-3 flex gap-2">
-          {['Automático', 'Manual'].map((t) => <button key={t} type="button" className={pill(trans === t)} onClick={() => set('trans', trans === t ? null : t)}>{t}</button>)}
+          {['Automático', 'Manual'].map((t) => (
+            <button key={t} type="button" disabled={trans !== t && nCambio(t as 'Manual') === 0} className={pillF(trans === t, nCambio(t as 'Manual'))} onClick={() => set('trans', trans === t ? null : t)}>
+              {t} <span className={trans === t ? 'text-white/60' : 'text-muted'}>{nCambio(t as 'Manual')}</span>
+            </button>
+          ))}
         </div>
       </div>
       <div>
         <div className="eyebrow text-muted">Combustível</div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {['Flex', 'Diesel', 'Gasolina', 'Híbrido'].filter((f) => CARS.some((c) => c.fuel === f)).map((f) => (
-            <button key={f} type="button" className={pill(fuel === f)} onClick={() => set('fuel', fuel === f ? null : f)}>{f}</button>
+          {FUELS.map((f) => (
+            <button key={f} type="button" disabled={fuel !== f && nCombustivel(f as never) === 0} className={pillF(fuel === f, nCombustivel(f as never))} onClick={() => set('fuel', fuel === f ? null : f)}>
+              {f} <span className={fuel === f ? 'text-white/60' : 'text-muted'}>{nCombustivel(f as never)}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -169,11 +226,11 @@ export default function Inventory() {
       </div>
 
       <div className="no-scrollbar -mx-5 mt-8 flex gap-2 overflow-x-auto border-b border-line px-5 pb-5 sm:mx-0 sm:px-0">
-        <button type="button" onClick={() => set('body', null)} className={`shrink-0 ${pill(!body)}`}>Todos</button>
+        <button type="button" onClick={() => set('body', null)} className={`shrink-0 ${pill(!body)}`}>Todos <span className={!body ? 'text-white/60' : 'text-muted'}>{totalCarrocerias}</span></button>
         {BODIES.map((b) => {
-          const count = CARS.filter((c) => bodyOf(c) === b).length
+          const count = nCarroceria(b)
           return (
-            <button key={b} type="button" onClick={() => set('body', body === b ? null : b)} className={`shrink-0 ${pill(body === b)}`}>
+            <button key={b} type="button" disabled={body !== b && count === 0} onClick={() => set('body', body === b ? null : b)} className={`shrink-0 ${pillF(body === b, count)}`}>
               {BODY_LABEL[b]} <span className={body === b ? 'text-white/60' : 'text-muted'}>{count}</span>
             </button>
           )

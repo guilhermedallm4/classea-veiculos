@@ -1,11 +1,14 @@
-import { brandLogo } from '../data/brandLogos'
+import { brandColor, brandLogo } from '../data/brandLogos'
 
-/** Logo da fabricante em uma cor (herda a cor do texto). Sem logo, mostra um monograma. */
-export function BrandMark({ brand, className = 'size-7' }: { brand: string; className?: string }) {
+/**
+ * Logo da fabricante. Com `colored`, usa a cor oficial da marca; sem, herda a cor do texto.
+ * Sem logo disponível, mostra um monograma.
+ */
+export function BrandMark({ brand, className = 'size-7', colored = false }: { brand: string; className?: string; colored?: boolean }) {
   const d = brandLogo(brand)
   if (d) {
     return (
-      <svg viewBox="0 0 24 24" className={className} fill="currentColor" role="img" aria-label={brand}>
+      <svg viewBox="0 0 24 24" className={className} fill="currentColor" role="img" aria-label={brand} style={colored ? { color: brandColor(brand) } : undefined}>
         <path d={d} />
       </svg>
     )

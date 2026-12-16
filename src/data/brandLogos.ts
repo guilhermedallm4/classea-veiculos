@@ -41,9 +41,43 @@ export const BRAND_LOGOS: Record<string, string | undefined> = {
   'Dodge': undefined,
 }
 
+/** Cor oficial de cada marca (Simple Icons), para mostrar a logo colorida no filtro. */
+export const BRAND_COLORS: Record<string, string> = {
+  'Chevrolet': '#CD9834',
+  'Volkswagen': '#151F5D',
+  'Fiat': '#941711',
+  'Toyota': '#EB0A1E',
+  'Hyundai': '#002C5E',
+  'Jeep': '#000000',
+  'Honda': '#E40521',
+  'Renault': '#FFCC33',
+  'Nissan': '#C3002F',
+  'Ford': '#00274E',
+  'Peugeot': '#000000',
+  'Citroën': '#DA291C',
+  'Mitsubishi': '#E60012',
+  'Kia': '#05141F',
+  'BMW': '#0066B1',
+  'Audi': '#BB0A30',
+  'Volvo': '#003057',
+  'Porsche': '#B12B28',
+  'Ram': '#000000',
+  'Suzuki': '#E30613',
+  'Subaru': '#013C74',
+  'Mini': '#000000',
+  'Mazda': '#101010',
+  'Chrysler': '#000000',
+  'DS': '#1D1717',
+}
+
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z]/g, '')
 const INDEX = Object.fromEntries(Object.entries(BRAND_LOGOS).map(([k, v]) => [norm(k), v]))
 /** Path SVG da logo da marca (aceita "Volkswagen", "VW", "Citroen", "GM - Chevrolet"...). */
+export function brandColor(brand: string): string | undefined {
+  const n = norm(brand)
+  return Object.entries(BRAND_COLORS).find(([k]) => norm(k) === n || norm(k) === ({ vw: 'volkswagen', gm: 'chevrolet', gmchevrolet: 'chevrolet' } as Record<string, string>)[n])?.[1]
+}
+
 export function brandLogo(brand: string): string | undefined {
   const n = norm(brand)
   const alias: Record<string, string> = { vw: 'volkswagen', gm: 'chevrolet', gmchevrolet: 'chevrolet', mercedes: 'mercedesbenz', chery: 'caoachery', caoa: 'caoachery', greatwall: 'gwm', haval: 'gwm', dsautomobiles: 'ds' }
