@@ -117,11 +117,12 @@ function Footer() {
           </div>
           <div className="space-y-3">
             <h4 className="eyebrow text-white/40">Navegue</h4>
-            <Link to="/estoque?body=suv" className="block hover:text-white">SUVs</Link>
-            <Link to="/estoque?body=pickup" className="block hover:text-white">Picapes</Link>
-            <Link to="/estoque?body=sedan" className="block hover:text-white">Sedãs</Link>
-            <Link to="/estoque?body=hatch" className="block hover:text-white">Hatches</Link>
-            <Link to="/favoritos" className="block hover:text-white">Meus favoritos</Link>
+            <Link to="/estoque" className="block hover:text-white">Estoque</Link>
+            <a href={whatsappLink(SELL)} target="_blank" rel="noreferrer" className="block hover:text-white">Venda seu carro</a>
+            <a href={whatsappLink(FINANCE)} target="_blank" rel="noreferrer" className="block hover:text-white">Financiamento</a>
+            <Link to="/" state={{ secao: 'visite' }} className="block hover:text-white">Onde estamos</Link>
+            <Link to="/favoritos" className="block hover:text-white">Favoritos</Link>
+            <Link to="/comparar" className="block hover:text-white">Comparar</Link>
           </div>
         </div>
       </div>

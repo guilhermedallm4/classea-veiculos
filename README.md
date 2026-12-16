@@ -30,7 +30,8 @@ Hospedagem: qualquer serviço estático, como Vercel, Netlify ou Cloudflare Page
 | Créditos das fotos: apague `src/data/photoCredits.json` (deixe `[]`) quando trocar pelas fotos da loja | `src/data/photoCredits.json` |
 | Logo | `public/brand/logo-claro.png` (fundo claro) e `logo-escuro.png` (fundo escuro) |
 | Foto da fachada usada em "Onde estamos" | `public/brand/fachada.webp` |
-| Ícone da aba (gerado a partir do logo) | `public/favicon.ico`, `favicon-32.png`, `favicon-48.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` |
+| Ícone da aba: logo completo, letras pretas no tema claro e brancas no escuro | `public/favicon.svg` (troca sozinho), `public/favicon.ico` (reserva, letras pretas) |
+| Ícone de atalho no celular | `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` |
 
 ### WhatsApp com mais de um vendedor
 
