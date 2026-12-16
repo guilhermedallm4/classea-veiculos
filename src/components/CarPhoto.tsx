@@ -8,7 +8,7 @@ export function CarPhoto({ car, index = 0, className = '', eager = false, sizes 
   const [loaded, setLoaded] = useState(false)
   if (!src) {
     return (
-      <div className={`grid place-items-center bg-ink-3 text-slate-400 ${className}`}>
+      <div className={`grid place-items-center bg-paper-2 text-muted ${className}`}>
         <div className="flex flex-col items-center gap-1 text-xs"><CarIcon className="size-8" />Fotos em breve</div>
       </div>
     )
@@ -18,6 +18,7 @@ export function CarPhoto({ car, index = 0, className = '', eager = false, sizes 
       src={src}
       alt={`${car.brand} ${car.model} ${car.version} — foto ${index + 1}`}
       loading={eager ? 'eager' : 'lazy'}
+      fetchPriority={eager ? 'high' : undefined}
       decoding="async"
       sizes={sizes}
       draggable={false}

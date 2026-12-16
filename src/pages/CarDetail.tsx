@@ -2,62 +2,137 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  ChevronRight, ChevronDown, Heart, Scale, Share2, Calendar, Gauge, Cog, Fuel, Check, Calculator, Zap, Ruler, Package,
-  Palette, DoorOpen, Hash, Car as CarIcon, ShieldCheck, Repeat, BadgeCheck, Phone, MapPin,
+  ChevronRight, ChevronDown, Heart, Scale, Share2, Calendar, Gauge, Cog, Fuel, Check, Zap, Ruler, Package,
+  Palette, Car as CarIcon, Phone, MapPin, TrendingDown, CalendarCheck, ArrowRight,
 } from 'lucide-react'
-import { CARS, getCar, type Car } from '../data/cars'
+import { CARS, belowFipe, bodyOf, getCar, type Car } from '../data/cars'
 import { BODY_LABEL, MODELS } from '../data/models'
 import { PhotoGallery } from '../components/PhotoGallery'
 import { CarCard } from '../components/CarCard'
 import { useGarage } from '../lib/garage'
-import { installment, km, money, money2, n } from '../lib/format'
+import { arrivedLabel, dec, isNew, installment, km, money, money2, n } from '../lib/format'
 import { toast } from '../lib/toast'
-import { STORE, whatsappLink } from '../config'
+import { STORE, referenceDown, referenceInstallment, whatsappLink } from '../config'
 import { WhatsAppIcon } from '../components/icons'
 
-function Card({ title, children, id, className = '' }: { title?: string; children: React.ReactNode; id?: string; className?: string }) {
+const EASE = [0.16, 1, 0.3, 1] as const
+
+function Block({ title, children, id, aside }: { title: string; children: React.ReactNode; id?: string; aside?: React.ReactNode }) {
   return (
-    <section id={id} className={`scroll-mt-28 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-black/[0.04] sm:p-6 ${className}`}>
-      {title && <h2 className="mb-4 text-lg font-extrabold tracking-tight">{title}</h2>}
+    <section id={id} className="scroll-mt-28 border-t border-line pt-10">
+      <div className="mb-6 flex items-baseline justify-between gap-4">
+        <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+        {aside}
+      </div>
       {children}
     </section>
   )
 }
 
+/**
+ * Bloco de preço. A ordem é proposital (ancoragem): primeiro a referência de mercado (FIPE),
+ * depois o preço da loja, a diferença em reais e, por fim, a parcela, que traduz o valor
+ * para o orçamento do mês. Tudo vem de dados reais do anúncio: nada de urgência inventada.
+ */
+function PricePanel({ car, msg }: { car: Car; msg: string }) {
+  const garage = useGarage()
+  const fav = garage.isFav(car.id)
+  const cmp = garage.inCompare(car.id)
+  const save = belowFipe(car)
+  const pmt = referenceInstallment(car.price)
+  const share = async () => {
+    const data = { title: `${car.brand} ${car.model}`, text: `Olha esse ${car.brand} ${car.model} na Classe A Veículos`, url: location.href }
+    if (navigator.share) await navigator.share(data).catch(() => undefined)
+    else { await navigator.clipboard.writeText(location.href); toast('Link copiado!') }
+  }
+
+  return (
+    <div className="card p-6 shadow-soft sm:p-7">
+      <dl className="num space-y-2 text-sm">
+        {car.fipe && (
+          <div className="flex justify-between text-muted"><dt>Tabela FIPE</dt><dd>{money(car.fipe)}</dd></div>
+        )}
+        {car.oldPrice && car.oldPrice > car.price && (
+          <div className="flex justify-between text-muted"><dt>Preço anterior</dt><dd className="line-through">{money(car.oldPrice)}</dd></div>
+        )}
+      </dl>
+      <div className={`${car.fipe || car.oldPrice ? 'mt-4 border-t border-line pt-4' : ''}`}>
+        <div className="text-sm font-medium">Preço Classe A</div>
+        <div className="num mt-1 text-[44px] font-semibold leading-none tracking-tight">{money(car.price)}</div>
+      </div>
+      {save > 0 && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl bg-save-50 px-3.5 py-2.5 text-sm font-medium text-save">
+          <TrendingDown className="size-4 shrink-0" />
+          <span><b className="num font-semibold">{money(save)}</b> abaixo da FIPE ({Math.round((save / car.fipe!) * 100)}%)</span>
+        </div>
+      )}
+      <p className="mt-4 text-sm text-muted">
+        ou <b className="num font-semibold text-night">48x de {money(pmt)}</b> com 30% de entrada.* <a href="#financiamento" className="underline decoration-line underline-offset-4 hover:decoration-night">Simular</a>
+      </p>
+
+      <div className="mt-6 space-y-2">
+        <a href={whatsappLink(msg)} target="_blank" rel="noreferrer" className="btn-whatsapp w-full py-4 text-[15px]"><WhatsAppIcon className="size-5" /> Tenho interesse</a>
+        <a href={whatsappLink(`Olá! Quero agendar uma visita para ver o ${car.brand} ${car.model} ${car.yearModel}.`)} target="_blank" rel="noreferrer" className="btn-outline w-full">
+          <CalendarCheck className="size-4" /> Agendar visita ou test drive
+        </a>
+      </div>
+
+      <ul className="mt-6 space-y-2 border-t border-line pt-5 text-sm">
+        {STORE.promises.map((p) => (
+          <li key={p.title} className="flex items-center gap-2.5"><Check className="size-4 shrink-0 text-save" strokeWidth={2.5} />{p.title}</li>
+        ))}
+      </ul>
+
+      <div className="mt-5 grid grid-cols-3 gap-2">
+        <button type="button" onClick={() => toast(garage.toggleFav(car.id) ? 'Salvo nos favoritos' : 'Removido dos favoritos')}
+          className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium transition ${fav ? 'bg-brand-50 text-brand' : 'bg-paper text-muted hover:text-night'}`}>
+          <Heart className={`size-[18px] ${fav ? 'fill-current' : ''}`} /> {fav ? 'Salvo' : 'Salvar'}
+        </button>
+        <button type="button" onClick={() => { const r = garage.toggleCompare(car.id); toast(r === 'full' ? 'Compare até 3 carros' : r === 'added' ? 'Adicionado ao comparador' : 'Removido do comparador') }}
+          className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium transition ${cmp ? 'bg-night text-white' : 'bg-paper text-muted hover:text-night'}`}>
+          <Scale className="size-[18px]" /> Comparar
+        </button>
+        <button type="button" onClick={share} className="flex flex-col items-center gap-1 rounded-xl bg-paper py-2.5 text-xs font-medium text-muted transition hover:text-night">
+          <Share2 className="size-[18px]" /> Enviar
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function Financing({ car }: { car: Car }) {
-  const [down, setDown] = useState(Math.round((car.price * 0.3) / 1000) * 1000)
+  const [down, setDown] = useState(referenceDown(car.price))
   const [months, setMonths] = useState(48)
   const rate = STORE.financingMonthlyRate
   const pmt = installment(car.price - down, rate, months)
   return (
-    <Card id="financiamento">
-      <h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight"><Calculator className="size-5 text-brand" /> Simule seu financiamento</h2>
-      <div className="mt-5 grid gap-6 md:grid-cols-[1.2fr_1fr] md:items-center">
-        <div className="space-y-5">
+    <Block id="financiamento" title="Simule o financiamento">
+      <div className="grid gap-6 rounded-[22px] bg-white p-6 ring-1 ring-black/[0.05] sm:p-8 md:grid-cols-[1.2fr_1fr] md:items-center">
+        <div className="space-y-7">
           <div>
-            <div className="flex justify-between text-sm"><span className="text-slate-500">Entrada</span><span className="font-bold">{money(down)} <span className="font-medium text-slate-400">({Math.round((down / car.price) * 100)}%)</span></span></div>
-            <input type="range" min={0} max={Math.round(car.price * 0.8)} step={1000} value={down} onChange={(e) => setDown(Number(e.target.value))} className="mt-2 w-full" aria-label="Valor de entrada" />
+            <div className="flex justify-between text-sm"><span className="text-muted">Entrada</span><span className="num font-semibold">{money(down)} <span className="font-normal text-muted">({Math.round((down / car.price) * 100)}%)</span></span></div>
+            <input type="range" min={0} max={Math.round(car.price * 0.8)} step={1000} value={down} onChange={(e) => setDown(Number(e.target.value))} className="mt-3 w-full" aria-label="Valor de entrada" />
           </div>
           <div>
-            <div className="text-sm text-slate-500">Parcelas</div>
-            <div className="mt-2 grid grid-cols-5 gap-2">
+            <div className="text-sm text-muted">Número de parcelas</div>
+            <div className="mt-3 grid grid-cols-5 gap-2">
               {[12, 24, 36, 48, 60].map((m) => (
-                <button key={m} type="button" onClick={() => setMonths(m)} className={`rounded-full border py-2 text-sm font-bold transition ${months === m ? 'border-graphite bg-graphite text-white' : 'border-line hover:border-slate-400'}`}>{m}x</button>
+                <button key={m} type="button" onClick={() => setMonths(m)} className={`num rounded-full border py-2.5 text-sm font-semibold transition ${months === m ? 'border-night bg-night text-white' : 'border-line hover:border-night/40'}`}>{m}x</button>
               ))}
             </div>
           </div>
         </div>
-        <div className="rounded-2xl bg-ink p-5 text-center">
-          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{months}x de</div>
-          <motion.div key={`${months}-${down}`} initial={{ scale: 0.96, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="text-3xl font-extrabold tracking-tight text-slate-900">{money2(pmt)}</motion.div>
-          <div className="mt-1 text-[11px] leading-snug text-slate-500">Simulação ilustrativa, taxa de {(rate * 100).toFixed(2).replace('.', ',')}% a.m. Sujeita a análise de crédito.</div>
+        <div className="rounded-2xl bg-paper p-6 text-center">
+          <div className="eyebrow text-muted">{months} parcelas de</div>
+          <motion.div key={`${months}-${down}`} initial={{ y: 6, opacity: 0.4 }} animate={{ y: 0, opacity: 1 }} className="num mt-2 text-[34px] font-semibold tracking-tight">{money2(pmt)}</motion.div>
+          <div className="mt-1 text-[11px] leading-snug text-muted">Simulação ilustrativa, taxa de {(rate * 100).toFixed(2).replace('.', ',')}% a.m. Sujeita a análise de crédito.</div>
           <a href={whatsappLink(`Olá! Quero financiar o ${car.brand} ${car.model} ${car.yearModel} (${money(car.price)}) com entrada de ${money(down)} em ${months}x. Podem me passar uma proposta?`)}
-            target="_blank" rel="noreferrer" className="mt-4 flex items-center justify-center gap-2 rounded-full bg-graphite py-3 text-sm font-bold text-white transition hover:bg-brand">
-            Pedir proposta
+            target="_blank" rel="noreferrer" className="btn-dark mt-5 w-full">
+            Pedir esta proposta <ArrowRight className="size-4" />
           </a>
         </div>
       </div>
-    </Card>
+    </Block>
   )
 }
 
@@ -67,35 +142,29 @@ function TechSheet({ car }: { car: Car }) {
   const s = car.specs
   const groups: { title: string; icon: typeof Zap; rows: [string, string][] }[] = [
     { title: 'Motor e desempenho', icon: Zap, rows: [['Motor', s.engine], ['Potência', s.power], ['Torque', s.torque], ['Câmbio', car.transmission], ['Tração', s.traction], ['Combustível', car.fuel]] },
-    { title: 'Consumo (Inmetro)', icon: Fuel, rows: [['Cidade', `${s.consumption[0].toFixed(1).replace('.', ',')} km/l`], ['Estrada', `${s.consumption[1].toFixed(1).replace('.', ',')} km/l`], ['Tanque', `${s.tank} litros`], ['Autonomia estimada', `${n(Math.round(s.tank * s.consumption[1]))} km`]] },
+    { title: 'Consumo (Inmetro)', icon: Fuel, rows: [['Cidade', `${dec(s.consumption[0])} km/l`], ['Estrada', `${dec(s.consumption[1])} km/l`], ['Tanque', `${s.tank} litros`], ['Autonomia na estrada', `${n(Math.round(s.tank * s.consumption[1]))} km`]] },
     { title: 'Dimensões', icon: Ruler, rows: [['Comprimento', `${n(Math.round(shape.length * 1000))} mm`], ['Largura', `${n(Math.round(shape.width * 1000))} mm`], ['Altura', `${n(Math.round(shape.height * 1000))} mm`], ['Entre-eixos', `${n(Math.round(shape.wheelbase * 1000))} mm`], ['Rodas', `Aro ${shape.rim}"`]] },
     { title: 'Capacidades', icon: Package, rows: [[shape.body === 'pickup' ? 'Caçamba' : 'Porta-malas', `${n(s.trunk)} litros`], ['Portas', String(s.doors)], ['Lugares', String(s.seats)], ['Carroceria', BODY_LABEL[shape.body]]] },
   ]
   return (
-    <Card>
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between text-left" aria-expanded={open}>
-        <h2 className="text-lg font-extrabold tracking-tight">Ficha técnica</h2>
-        <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500">{open ? 'Fechar' : 'Ver ficha completa'}<ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} /></span>
+    <Block title="Ficha técnica" aside={
+      <button type="button" onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-night" aria-expanded={open}>
+        {open ? 'Recolher' : 'Ver ficha completa'}<ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} />
       </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <div className="grid gap-6 pt-5 sm:grid-cols-2">
-              {groups.map((g) => (
-                <div key={g.title}>
-                  <h3 className="flex items-center gap-2 text-sm font-bold"><g.icon className="size-4 text-brand" />{g.title}</h3>
-                  <dl className="mt-2 divide-y divide-line">
-                    {g.rows.map(([k, v]) => (
-                      <div key={k} className="flex justify-between gap-4 py-2 text-sm"><dt className="text-slate-500">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>
-                    ))}
-                  </dl>
-                </div>
+    }>
+      <div className="grid gap-x-10 sm:grid-cols-2">
+        {(open ? groups : groups.slice(0, 2)).map((g) => (
+          <div key={g.title} className="mb-6">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><g.icon className="size-4 text-muted" />{g.title}</h3>
+            <dl className="mt-2 divide-y divide-line">
+              {(open ? g.rows : g.rows.slice(0, 3)).map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 py-2.5 text-sm"><dt className="text-muted">{k}</dt><dd className="num text-right font-medium">{v}</dd></div>
               ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </Card>
+            </dl>
+          </div>
+        ))}
+      </div>
+    </Block>
   )
 }
 
@@ -104,191 +173,156 @@ export default function CarDetail() {
   const car = getCar(id)
   const garage = useGarage()
   useEffect(() => { if (car) garage.pushRecent(car.id) }, [car?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (car) document.title = `${car.brand} ${car.model} ${car.yearModel} · ${STORE.name}` }, [car])
 
   const similar = useMemo(() => {
     if (!car) return []
-    const body = MODELS[car.shape].body
+    const body = bodyOf(car)
     return CARS.filter((c) => c.id !== car.id)
-      .map((c) => ({ c, score: (MODELS[c.shape].body === body ? 0 : 1) + Math.abs(c.price - car.price) / car.price }))
+      .map((c) => ({ c, score: (bodyOf(c) === body ? 0 : 1) + Math.abs(c.price - car.price) / car.price }))
       .sort((a, b) => a.score - b.score).slice(0, 3).map((x) => x.c)
   }, [car])
 
   if (!car) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-24 text-center">
-        <CarIcon className="mx-auto size-12 text-slate-300" />
-        <h1 className="mt-4 text-3xl font-extrabold tracking-tight">Esse carro já foi vendido</h1>
-        <p className="mt-2 text-slate-500">Mas temos outras ótimas opções no estoque.</p>
-        <Link to="/estoque" className="mt-6 inline-block rounded-full bg-graphite px-6 py-3 font-bold text-white hover:bg-brand">Ver estoque</Link>
+      <div className="container-x max-w-xl py-28 text-center">
+        <CarIcon className="mx-auto size-12 text-muted" />
+        <h1 className="display mt-6 text-[48px]">Esse carro já foi vendido</h1>
+        <p className="mt-2 text-muted">Mas temos outras ótimas opções esperando por você.</p>
+        <Link to="/estoque" className="btn-dark mt-8">Ver o estoque</Link>
       </div>
     )
   }
 
-  const fav = garage.isFav(car.id)
-  const cmp = garage.inCompare(car.id)
   const msg = `Olá! Tenho interesse no ${car.brand} ${car.model} ${car.version} ${car.yearFab}/${car.yearModel} (${money(car.price)}) que vi no site.`
-  const share = async () => {
-    const data = { title: `${car.brand} ${car.model}`, text: `Olha esse ${car.brand} ${car.model} na Classe A Veículos`, url: location.href }
-    if (navigator.share) await navigator.share(data).catch(() => undefined)
-    else { await navigator.clipboard.writeText(location.href); toast('Link copiado!') }
-  }
-  const info = [
+  const facts = [
     { icon: Calendar, label: 'Ano', value: `${car.yearFab}/${car.yearModel}` },
     { icon: Gauge, label: 'Quilometragem', value: km(car.km) },
     { icon: Cog, label: 'Câmbio', value: car.transmission },
     { icon: Fuel, label: 'Combustível', value: car.fuel },
+    { icon: Zap, label: 'Motor', value: `${car.specs.power} · ${car.specs.engine.split(' ')[0]}` },
     { icon: Palette, label: 'Cor', value: car.colorName, swatch: car.colorHex },
-    { icon: DoorOpen, label: 'Portas', value: `${car.specs.doors} portas` },
-    { icon: CarIcon, label: 'Carroceria', value: BODY_LABEL[MODELS[car.shape].body] },
-    { icon: Zap, label: 'Motor', value: car.specs.engine },
-    { icon: Hash, label: 'Final da placa', value: car.plateEnd },
   ]
-  const perks = [
-    { icon: BadgeCheck, t: car.badges[0] ?? 'Procedência verificada' },
-    { icon: ShieldCheck, t: car.badges[1] ?? 'Vistoriado' },
-    { icon: Repeat, t: 'Aceita troca' },
-  ]
-  const allFeatures = Object.values(car.features).flat()
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:pb-0">
-      <nav className="mb-4 flex items-center gap-1 text-xs text-slate-500" aria-label="Navegação">
-        <Link to="/" className="hover:text-slate-900">Início</Link><ChevronRight className="size-3" />
-        <Link to="/estoque" className="hover:text-slate-900">Estoque</Link><ChevronRight className="size-3" />
-        <Link to={`/estoque?brand=${car.brand}`} className="hover:text-slate-900">{car.brand}</Link><ChevronRight className="size-3" />
-        <span className="font-semibold text-slate-700">{car.model}</span>
+    <div className="container-x pb-32 pt-6 lg:pb-0">
+      <nav className="mb-6 flex items-center gap-1 text-xs text-muted" aria-label="Navegação">
+        <Link to="/" className="hover:text-night">Início</Link><ChevronRight className="size-3" />
+        <Link to="/estoque" className="hover:text-night">Estoque</Link><ChevronRight className="size-3" />
+        <Link to={`/estoque?brand=${encodeURIComponent(car.brand)}`} className="hover:text-night">{car.brand}</Link><ChevronRight className="size-3" />
+        <span className="text-night">{car.model}</span>
       </nav>
+
+      <motion.header initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }} className="mb-7 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div>
+          <p className="eyebrow text-brand">{car.brand} · {BODY_LABEL[bodyOf(car)]}</p>
+          <h1 className="display mt-2 text-[56px] sm:text-[80px]">{car.model}</h1>
+          <p className="mt-1 text-lg text-muted">{car.version}</p>
+        </div>
+        <div className="num flex flex-wrap gap-2 text-sm">
+          <span className="chip">{car.yearFab}/{car.yearModel}</span>
+          <span className="chip">{km(car.km)}</span>
+          {isNew(car.addedAt) ? <span className="chip">{arrivedLabel(car.addedAt)}</span> : <span className="chip">{car.transmission}</span>}
+        </div>
+      </motion.header>
 
       <PhotoGallery car={car} />
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        {perks.map(({ icon: Icon, t }) => (
-          <div key={t} className="flex items-center justify-center gap-2 rounded-xl bg-white px-2 py-2.5 text-center text-xs font-bold text-slate-700 shadow-soft ring-1 ring-black/[0.04] sm:text-sm">
-            <Icon className="size-4 shrink-0 text-brand" /> {t}
+      <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_400px] lg:gap-16">
+        <aside className="lg:order-last">
+          <div className="lg:sticky lg:top-24">
+            <PricePanel car={car} msg={msg} />
+            <div className="mt-4 space-y-2.5 px-2 text-sm text-muted">
+              <a href={`tel:+${STORE.phone}`} className="flex items-center gap-2.5 hover:text-night"><Phone className="size-4" />{STORE.phoneLabel}</a>
+              <p className="flex items-start gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0" />{STORE.address}</p>
+            </div>
           </div>
-        ))}
-      </div>
+        </aside>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_370px]">
-        <div className="min-w-0 space-y-5">
-          {/* título + preço (no celular o resumo fica aqui) */}
-          <Card>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-[0.14em] text-brand">{car.brand}</div>
-                <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{car.model}</h1>
-                <p className="mt-0.5 text-slate-500">{car.version}</p>
-              </div>
-              <div className="text-right lg:hidden">
-                {car.oldPrice && <div className="text-sm text-slate-400">de <span className="line-through">{money(car.oldPrice)}</span></div>}
-                <div className="text-3xl font-extrabold tracking-tight">{money(car.price)}</div>
-              </div>
-            </div>
-            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {info.map((q) => (
-                <div key={q.label} className="flex items-center gap-3 rounded-xl border border-line px-3.5 py-3">
-                  <q.icon className="size-5 shrink-0 text-slate-400" />
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-slate-500">{q.label}</div>
-                    <div className="flex items-center gap-1.5 truncate text-sm font-bold">
-                      {q.swatch && <span className="size-3 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: q.swatch }} />}
-                      {q.value}
-                    </div>
-                  </div>
+        <div className="min-w-0 space-y-12">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[22px] bg-line ring-1 ring-line sm:grid-cols-3">
+            {facts.map((f) => (
+              <div key={f.label} className="bg-white p-5">
+                <f.icon className="size-5 text-muted" />
+                <div className="mt-4 text-xs text-muted">{f.label}</div>
+                <div className="mt-0.5 flex items-center gap-2 font-semibold">
+                  {f.swatch && <span className="size-3 shrink-0 rounded-full ring-1 ring-black/15" style={{ background: f.swatch }} />}
+                  <span className="num truncate">{f.value}</span>
                 </div>
-              ))}
-            </div>
-          </Card>
+              </div>
+            ))}
+          </div>
 
-          <Card title={`Opcionais (${allFeatures.length})`}>
-            <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
+          {car.highlights.length > 0 && (
+            <section>
+              <p className="eyebrow text-muted">Por que este carro</p>
+              <ol className="mt-5 grid gap-6 sm:grid-cols-3">
+                {car.highlights.slice(0, 3).map((h, k) => (
+                  <li key={h} className="border-t border-night pt-4">
+                    <span className="display text-[34px] text-muted/60">0{k + 1}</span>
+                    <p className="mt-1 text-lg font-semibold leading-snug tracking-tight">{h}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          <Block title="Sobre este carro">
+            <p className="max-w-2xl text-[17px] leading-relaxed text-night/80">{car.description}</p>
+            {car.badges.length > 0 && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {car.badges.map((b) => <span key={b} className="chip"><Check className="size-3.5 text-save" strokeWidth={2.5} />{b}</span>)}
+              </div>
+            )}
+          </Block>
+
+          <Block title="Itens e opcionais" aside={<span className="text-sm text-muted">{Object.values(car.features).flat().length} itens</span>}>
+            <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
               {Object.entries(car.features).map(([cat, items]) => (
                 <div key={cat}>
-                  <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{cat}</h3>
-                  <ul className="mt-2.5 space-y-2">
+                  <h3 className="eyebrow text-muted">{cat}</h3>
+                  <ul className="mt-3 space-y-2.5">
                     {items.map((i) => (
-                      <li key={i} className="flex items-start gap-2.5 text-sm text-slate-700">
-                        <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded bg-graphite text-white"><Check className="size-3" strokeWidth={3} /></span>{i}
+                      <li key={i} className="flex items-start gap-2.5 text-[15px]">
+                        <Check className="mt-0.5 size-4 shrink-0 text-night" strokeWidth={2.5} />{i}
                       </li>
                     ))}
                   </ul>
                 </div>
               ))}
             </div>
-          </Card>
-
-          <Card title="Sobre este carro">
-            <p className="leading-relaxed text-slate-600">{car.description}</p>
-            <p className="mt-3 text-sm leading-relaxed text-slate-500">
-              {car.brand} {car.model} {car.version}, {car.yearFab}/{car.yearModel}, {km(car.km)}, cor {car.colorName.toLowerCase()}. Tire suas dúvidas pelo WhatsApp ou venha ver de perto na nossa loja em {STORE.city}/{STORE.state}.
-            </p>
-          </Card>
+          </Block>
 
           <TechSheet car={car} />
           <Financing car={car} />
+          <p className="text-xs text-muted">*Parcela de referência com 30% de entrada em 48x, taxa de {(STORE.financingMonthlyRate * 100).toFixed(2).replace('.', ',')}% a.m. Valor FIPE de referência do mês. Condições sujeitas a análise de crédito.</p>
         </div>
-
-        <aside>
-          <div className="sticky top-24 space-y-4">
-            <div className="rounded-2xl bg-white p-6 shadow-soft ring-1 ring-black/[0.04]">
-              <div className="hidden lg:block">
-                {car.oldPrice && <div className="text-sm text-slate-400">de <span className="line-through">{money(car.oldPrice)}</span> <span className="ml-1 font-bold text-brand">−{money(car.oldPrice - car.price)}</span></div>}
-                <div className="text-sm font-semibold text-slate-500">por</div>
-                <div className="text-4xl font-extrabold tracking-tight">{money(car.price)}</div>
-                <div className="mt-1 text-sm text-slate-500">ou 48x de <span className="font-bold text-slate-900">{money(installment(car.price * 0.7, STORE.financingMonthlyRate, 48))}</span> com 30% de entrada*</div>
-              </div>
-              <a href={whatsappLink(msg)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-[#25d366] py-3.5 font-bold text-white shadow-[0_10px_24px_-10px_rgba(37,211,102,0.7)] transition hover:brightness-105 lg:mt-6">
-                <WhatsAppIcon /> Tenho interesse
-              </a>
-              <a href={whatsappLink(`Olá! Quero agendar uma visita para ver o ${car.brand} ${car.model} ${car.yearModel}.`)} target="_blank" rel="noreferrer" className="mt-2 flex items-center justify-center gap-2 rounded-full bg-graphite py-3.5 text-sm font-bold text-white transition hover:bg-brand">
-                Agendar visita / test drive
-              </a>
-              <a href="#financiamento" className="mt-2 flex items-center justify-center gap-2 rounded-full border border-line py-3 text-sm font-bold transition hover:border-graphite">
-                <Calculator className="size-4" /> Simular financiamento
-              </a>
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                <button type="button" onClick={() => toast(garage.toggleFav(car.id) ? 'Salvo nos favoritos' : 'Removido dos favoritos')}
-                  className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-semibold transition ${fav ? 'bg-brand-50 text-brand' : 'bg-ink text-slate-600 hover:bg-ink-3'}`}>
-                  <Heart className={`size-4.5 ${fav ? 'fill-current' : ''}`} /> {fav ? 'Salvo' : 'Salvar'}
-                </button>
-                <button type="button" onClick={() => { const r = garage.toggleCompare(car.id); toast(r === 'full' ? 'Compare até 3 carros' : r === 'added' ? 'Adicionado ao comparador' : 'Removido do comparador') }}
-                  className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-semibold transition ${cmp ? 'bg-graphite text-white' : 'bg-ink text-slate-600 hover:bg-ink-3'}`}>
-                  <Scale className="size-4.5" /> Comparar
-                </button>
-                <button type="button" onClick={share} className="flex flex-col items-center gap-1 rounded-xl bg-ink py-2.5 text-xs font-semibold text-slate-600 hover:bg-ink-3">
-                  <Share2 className="size-4.5" /> Enviar
-                </button>
-              </div>
-            </div>
-            <div className="space-y-2.5 rounded-2xl bg-white p-5 text-sm text-slate-600 shadow-soft ring-1 ring-black/[0.04]">
-              <a href={`tel:+${STORE.whatsapp}`} className="flex items-center gap-2.5 font-semibold hover:text-brand"><Phone className="size-4 text-brand" />{STORE.phoneLabel}</a>
-              <p className="flex items-start gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-brand" />{STORE.address}</p>
-            </div>
-          </div>
-        </aside>
       </div>
 
       {similar.length > 0 && (
-        <section className="mt-16">
-          <h2 className="text-center text-2xl font-extrabold tracking-tight sm:text-3xl">Você também pode gostar</h2>
-          <span className="mx-auto mt-3 block h-1 w-12 rounded-full bg-brand" />
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="mt-28">
+          <p className="eyebrow text-brand">Na mesma faixa</p>
+          <h2 className="display mt-3 text-[40px] sm:text-[52px]">Você também <em className="text-muted">pode gostar.</em></h2>
+          <div className="mt-10 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {similar.map((c, k) => <CarCard key={c.id} car={c} index={k} />)}
           </div>
         </section>
       )}
 
-      {/* barra fixa no celular */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-white/95 p-3 backdrop-blur lg:hidden">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-xs text-slate-500">{car.brand} {car.model} {car.yearModel}</div>
-          <div className="text-xl font-extrabold tracking-tight">{money(car.price)}</div>
-        </div>
-        <a href={whatsappLink(msg)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-5 py-3 font-bold text-white">
-          <WhatsAppIcon className="size-4.5" /> Tenho interesse
-        </a>
-      </div>
+      {/* barra fixa no celular: o botão principal sempre ao alcance do polegar */}
+      <AnimatePresence>
+        <motion.div initial={{ y: 100 }} animate={{ y: 0 }} transition={{ delay: 0.4, type: 'spring', damping: 26 }}
+          className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-white/95 p-3 backdrop-blur lg:hidden">
+          <div className="min-w-0 flex-1 pl-1">
+            {belowFipe(car) > 0
+              ? <div className="truncate text-xs font-medium text-save">{money(belowFipe(car))} abaixo da FIPE</div>
+              : <div className="truncate text-xs text-muted">{car.brand} {car.model} {car.yearModel}</div>}
+            <div className="num text-xl font-semibold tracking-tight">{money(car.price)}</div>
+          </div>
+          <a href={whatsappLink(msg)} target="_blank" rel="noreferrer" className="btn-whatsapp px-5">
+            <WhatsAppIcon className="size-4" /> Tenho interesse
+          </a>
+        </motion.div>
+      </AnimatePresence>
     </div>
   )
 }

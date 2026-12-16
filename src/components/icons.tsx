@@ -1,3 +1,4 @@
+import { asset } from '../lib/asset'
 export function InstagramIcon({ className = 'size-5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
@@ -20,7 +21,7 @@ export function WhatsAppIcon({ className = 'size-5' }: { className?: string }) {
 export function Logo({ className = 'h-11', tone = 'light' }: { className?: string; tone?: 'light' | 'dark' }) {
   return (
     <img
-      src={tone === 'light' ? '/brand/logo-claro.png' : '/brand/logo-escuro.png'}
+      src={asset(tone === 'light' ? 'brand/logo-claro.png' : 'brand/logo-escuro.png')}
       alt="Classe A Veículos"
       width={600}
       height={281}

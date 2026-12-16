@@ -15,31 +15,33 @@ export function PhotoGallery({ car }: { car: Car }) {
   const [open, setOpen] = useState<number | null>(null)
   const photos = car.photos
   if (photos.length === 0) {
-    return <CarPhoto car={car} className="aspect-[16/9] w-full rounded-2xl" />
+    return <CarPhoto car={car} className="aspect-[16/9] w-full rounded-[26px]" />
   }
+  const tiles = photos.slice(1, 5)
   const extra = photos.length - 5
+  // o mosaico se ajusta ao número de fotos: 1 grande + até 4 menores
+  const cols = tiles.length === 0 ? 'md:grid-cols-1' : tiles.length === 1 ? 'md:grid-cols-2' : tiles.length === 2 ? 'md:grid-cols-3' : 'md:grid-cols-4'
+  const big = tiles.length === 0 ? '' : tiles.length === 1 ? 'row-span-2' : 'col-span-2 row-span-2'
 
   return (
     <>
       {/* mosaico — telas médias e grandes */}
-      <div className="hidden gap-2 md:grid md:h-[440px] md:grid-cols-4 md:grid-rows-2 lg:h-[520px]">
-        <Tile car={car} i={0} onOpen={setOpen} className="col-span-2 row-span-2 rounded-l-2xl" eager />
-        {[1, 2, 3, 4].map((i) =>
-          photos[i] ? (
-            <Tile key={i} car={car} i={i} onOpen={setOpen} className={i === 2 ? 'rounded-tr-2xl' : i === 4 ? 'rounded-br-2xl' : ''}>
-              {i === 4 && (
-                <span className="absolute inset-0 grid place-items-center bg-black/45 text-white transition group-hover:bg-black/55">
-                  <span className="text-center">
-                    <span className="flex items-center justify-center gap-2 text-base font-bold"><Images className="size-5" /> Ver todas as fotos</span>
-                    <span className="text-sm text-white/80">({photos.length} fotos{extra > 0 ? `, +${extra}` : ''})</span>
-                  </span>
+      <div className={`hidden gap-2 overflow-hidden rounded-[26px] md:grid md:h-[460px] md:grid-rows-2 lg:h-[560px] ${cols}`}>
+        <Tile car={car} i={0} onOpen={setOpen} className={big} eager />
+        {tiles.map((_, k) => {
+          const i = k + 1
+          const last = k === tiles.length - 1
+          const span = tiles.length === 1 ? 'row-span-2' : tiles.length === 3 && last ? 'col-span-2' : ''
+          return (
+            <Tile key={i} car={car} i={i} onOpen={setOpen} className={span}>
+              {last && (
+                <span className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-night shadow-soft transition group-hover:bg-paper">
+                  <Images className="size-4" /> Ver as {photos.length} fotos{extra > 0 ? ` (+${extra})` : ''}
                 </span>
               )}
             </Tile>
-          ) : (
-            <div key={i} className={`bg-ink-3 ${i === 2 ? 'rounded-tr-2xl' : i === 4 ? 'rounded-br-2xl' : ''}`} />
-          ),
-        )}
+          )
+        })}
       </div>
 
       {/* carrossel — celular */}
@@ -52,10 +54,10 @@ export function PhotoGallery({ car }: { car: Car }) {
 
 function Tile({ car, i, onOpen, className = '', eager, children }: { car: Car; i: number; onOpen: (i: number) => void; className?: string; eager?: boolean; children?: React.ReactNode }) {
   return (
-    <button type="button" onClick={() => onOpen(i)} className={`group relative overflow-hidden bg-ink-3 outline-none focus-visible:ring-4 focus-visible:ring-brand/40 ${className}`} aria-label={`Abrir foto ${i + 1}`}>
-      <CarPhoto car={car} index={i} eager={eager} className="absolute inset-0 size-full transition duration-700 group-hover:scale-[1.03]" />
+    <button type="button" onClick={() => onOpen(i)} className={`group relative overflow-hidden bg-paper-2 outline-none focus-visible:ring-4 focus-visible:ring-night/30 ${className}`} aria-label={`Abrir foto ${i + 1}`}>
+      <CarPhoto car={car} index={i} eager={eager} className="absolute inset-0 size-full transition duration-[1.2s] ease-out-expo group-hover:scale-[1.03]" />
       {i === 0 && (
-        <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-800 opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100">
+        <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-night opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100">
           <Expand className="size-3.5" /> Ampliar
         </span>
       )}
@@ -72,10 +74,10 @@ function MobileCarousel({ car, onOpen }: { car: Car; onOpen: (i: number) => void
     if (el) setCur(Math.round(el.scrollLeft / el.clientWidth))
   }
   return (
-    <div className="relative -mx-4 md:hidden">
+    <div className="relative -mx-5 sm:-mx-8 md:hidden">
       <div ref={ref} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto">
         {car.photos.map((_, i) => (
-          <button key={i} type="button" onClick={() => onOpen(i)} className="relative aspect-[4/3] w-full shrink-0 snap-center bg-ink-3" aria-label={`Abrir foto ${i + 1}`}>
+          <button key={i} type="button" onClick={() => onOpen(i)} className="relative aspect-[4/3] w-full shrink-0 snap-center bg-paper-2" aria-label={`Abrir foto ${i + 1}`}>
             <CarPhoto car={car} index={i} eager={i === 0} className="absolute inset-0 size-full" />
           </button>
         ))}
@@ -133,7 +135,7 @@ function Lightbox({ car, start, onClose }: { car: Car; start: number; onClose: (
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[80] flex flex-col bg-[#0d0e10] text-white"
+      className="fixed inset-0 z-[80] flex flex-col bg-night text-white"
       role="dialog"
       aria-modal="true"
       aria-label={`Fotos do ${car.brand} ${car.model}`}

@@ -6,6 +6,7 @@ export const money = (v: number) => brl.format(v)
 export const money2 = (v: number) => brl2.format(v)
 export const km = (v: number) => `${num.format(v)} km`
 export const n = (v: number) => num.format(v)
+export const dec = (v: number) => v.toFixed(1).replace('.', ',')
 
 /** Parcela pela tabela Price. */
 export function installment(principal: number, monthlyRate: number, months: number) {
@@ -14,4 +15,10 @@ export function installment(principal: number, monthlyRate: number, months: numb
   return (principal * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -months))
 }
 
-export const isNew = (iso: string) => Date.now() - new Date(iso).getTime() < 1000 * 60 * 60 * 24 * 7
+const DAY = 1000 * 60 * 60 * 24
+export const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso + 'T12:00:00').getTime()) / DAY))
+export const isNew = (iso: string) => daysSince(iso) < 7
+export const arrivedLabel = (iso: string) => {
+  const d = daysSince(iso)
+  return d === 0 ? 'Chegou hoje' : d === 1 ? 'Chegou ontem' : `Chegou há ${d} dias`
+}

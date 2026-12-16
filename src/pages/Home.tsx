@@ -1,249 +1,380 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, ChevronLeft, ChevronRight, Search, Calendar, Gauge, Repeat, Landmark, ShieldCheck, Camera, MapPin, Phone, Clock } from 'lucide-react'
-import { CARS, getCar, type Car } from '../data/cars'
-import { BODY_LABEL, MODELS, type BodyType } from '../data/models'
+import { ArrowRight, ArrowUpRight, Search, MapPin, Phone, Clock, ShieldCheck, Wrench, Repeat, Navigation, Coffee } from 'lucide-react'
+import { CARS, belowFipe, bodyOf, getCar, type Car } from '../data/cars'
+import { BODY_LABEL, type BodyType } from '../data/models'
 import { CarCard } from '../components/CarCard'
 import { useGarage } from '../lib/garage'
 import { km, money } from '../lib/format'
-import { STORE, whatsappLink } from '../config'
-import { InstagramIcon, WhatsAppIcon } from '../components/icons'
+import { STORE, referenceInstallment, whatsappLink } from '../config'
+import { WhatsAppIcon } from '../components/icons'
+import { mapsLink, storeStatus, weekRows } from '../lib/hours'
+import { asset } from '../lib/asset'
 
-const BODY_ICON: Record<BodyType, string> = {
-  suv: 'M3 15h18v-3l-2-1-3-4H8L5 11l-2 1v3Zm3 0a2 2 0 1 0 4 0m4 0a2 2 0 1 0 4 0',
-  pickup: 'M2 15h20v-3h-8V8H7l-3 4-2 .5V15Zm4 0a2 2 0 1 0 4 0m6 0a2 2 0 1 0 4 0',
-  hatch: 'M3 15h18v-2l-3-1-3-4H8l-3 4-2 1v2Zm3 0a2 2 0 1 0 4 0m4 0a2 2 0 1 0 4 0',
-  sedan: 'M2 15h20v-2l-5-1-3-3H9l-3 3-4 1v2Zm4 0a2 2 0 1 0 4 0m4 0a2 2 0 1 0 4 0',
-}
+const EASE = [0.16, 1, 0.3, 1] as const
+const SLIDE_MS = 7000
 
-/** Banner principal: uma foto grande por carro em destaque, trocando sozinho. */
+const fromInstallment = referenceInstallment
+
 function Hero() {
   const slides = useMemo(() => CARS.filter((c) => c.featured && c.photos.length), [])
   const [i, setI] = useState(0)
   const [paused, setPaused] = useState(false)
+  const nav = useNavigate()
+  const [q, setQ] = useState('')
   const car: Car | undefined = slides[i]
   useEffect(() => {
     if (paused || slides.length < 2) return
-    const t = setTimeout(() => setI((v) => (v + 1) % slides.length), 6500)
+    const t = setTimeout(() => setI((v) => (v + 1) % slides.length), SLIDE_MS)
     return () => clearTimeout(t)
   }, [i, paused, slides.length])
   if (!car) return null
-  const go = (d: number) => setI((v) => (v + d + slides.length) % slides.length)
+  const save = belowFipe(car)
 
   return (
-    <section className="relative h-[480px] overflow-hidden bg-graphite sm:h-[540px]" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <section className="grain relative flex min-h-[640px] flex-col overflow-hidden bg-night text-white sm:min-h-[760px] lg:h-[100svh] lg:max-h-[940px]"
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <AnimatePresence initial={false}>
-        <motion.div
-          key={car.id}
-          initial={{ opacity: 0, scale: 1.06 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute inset-0"
-        >
-          <img src={car.photos[0]} alt="" className="absolute inset-0 size-full object-cover object-[70%_60%] sm:object-center" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/0 sm:bg-gradient-to-r sm:from-black/80 sm:via-black/40 sm:to-black/0" />
+        <motion.div key={car.id} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.2, ease: EASE }}>
+          <motion.img
+            src={car.photos[0]} alt="" fetchPriority="high"
+            initial={{ scale: 1.12 }} animate={{ scale: 1.02 }} transition={{ duration: SLIDE_MS / 1000 + 1.5, ease: 'linear' }}
+            className="absolute inset-0 size-full object-cover object-[60%_60%]"
+          />
         </motion.div>
       </AnimatePresence>
+      {/* véus para o texto ler bem sobre qualquer foto */}
+      <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-black/0" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/45" />
 
-      <div className="relative mx-auto flex h-full max-w-7xl items-end px-4 pb-20 sm:items-center sm:px-6 sm:pb-0">
-        <AnimatePresence mode="wait">
-          <motion.div key={car.id} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.45, delay: 0.15 }} className="max-w-xl text-white">
-            <span className="inline-flex items-center gap-2 rounded-full bg-brand px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">Destaque</span>
-            <h1 className="mt-4 text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{car.brand} {car.model}</h1>
-            <p className="mt-2 text-lg text-white/80">{car.version}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-white/75">
-              <span className="inline-flex items-center gap-1.5"><Calendar className="size-4" />{car.yearFab}/{car.yearModel}</span>
-              <span className="inline-flex items-center gap-1.5"><Gauge className="size-4" />{km(car.km)}</span>
-              <span className="inline-flex items-center gap-1.5"><Camera className="size-4" />{car.photos.length} fotos</span>
-            </div>
-            <div className="mt-6 flex flex-wrap items-center gap-4">
-              <div className="text-3xl font-extrabold tracking-tight sm:text-4xl">{money(car.price)}</div>
-              <Link to={`/carro/${car.id}`} className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-slate-900 transition hover:bg-brand hover:text-white">
-                Ver fotos e detalhes <ArrowRight className="size-4" />
-              </Link>
-            </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
+      <div className="container-x relative flex flex-1 flex-col justify-end pb-10 pt-32 lg:pb-14">
+        <div className="grid items-end gap-10 lg:grid-cols-[1.25fr_1fr]">
+          <div>
+            <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }} className="eyebrow text-white/70">
+              Seminovos selecionados · {STORE.city}/{STORE.state}
+            </motion.p>
+            <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.1, ease: EASE }}
+              className="display mt-5 text-[52px] sm:text-[76px] xl:text-[92px]">
+              Escolhidos a dedo.<br /><em className="text-white/60">Prontos para rodar.</em>
+            </motion.h1>
+            <motion.form initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.25, ease: EASE }}
+              onSubmit={(e) => { e.preventDefault(); nav(`/estoque${q ? `?q=${encodeURIComponent(q)}` : ''}`) }}
+              className="mt-9 flex max-w-xl items-center rounded-full bg-white/10 p-1.5 ring-1 ring-white/20 backdrop-blur-md transition focus-within:bg-white/15 focus-within:ring-white/40">
+              <Search className="ml-4 size-5 shrink-0 text-white/60" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Marca, modelo ou versão" aria-label="Buscar no estoque"
+                className="h-12 w-full min-w-0 bg-transparent px-3 text-[15px] text-white outline-none placeholder:text-white/55" />
+              <button className="btn-light shrink-0 px-5 py-3">Buscar</button>
+            </motion.form>
+          </div>
 
-      {slides.length > 1 && (
-        <>
-          <button type="button" onClick={() => go(-1)} aria-label="Anterior" className="absolute left-4 top-1/2 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/50 lg:grid"><ChevronLeft className="size-5" /></button>
-          <button type="button" onClick={() => go(1)} aria-label="Próximo" className="absolute right-4 top-1/2 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white backdrop-blur transition hover:bg-black/50 lg:grid"><ChevronRight className="size-5" /></button>
-          <div className="absolute inset-x-0 bottom-12 flex justify-center gap-2 sm:bottom-14">
+          {/* vitrine do carro em destaque: a referência FIPE vem antes do preço (âncora) */}
+          <AnimatePresence mode="wait">
+            <motion.div key={car.id} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.6, ease: EASE }}
+              className="w-full max-w-md justify-self-start rounded-[26px] bg-white/[0.08] p-6 ring-1 ring-white/15 backdrop-blur-xl lg:justify-self-end">
+              <div className="flex items-center justify-between">
+                <span className="eyebrow text-white/60">Destaque da semana</span>
+                <span className="num text-xs text-white/50">{car.yearFab}/{car.yearModel} · {km(car.km)}</span>
+              </div>
+              <div className="mt-3 text-[26px] font-semibold leading-tight tracking-tight">{car.brand} {car.model}</div>
+              <div className="text-sm text-white/65">{car.version}</div>
+              <div className="mt-5 flex items-end justify-between gap-4 border-t border-white/15 pt-5">
+                <div>
+                  {car.fipe && <div className="num text-xs text-white/50">Tabela FIPE {money(car.fipe)}</div>}
+                  <div className="num text-[30px] font-semibold leading-none tracking-tight">{money(car.price)}</div>
+                  {save > 0 && <div className="mt-2 text-xs font-medium text-emerald-300">{money(save)} abaixo da FIPE</div>}
+                </div>
+                <Link to={`/carro/${car.id}`} className="btn-light shrink-0 px-5 py-3">Ver carro <ArrowUpRight className="size-4" /></Link>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {slides.length > 1 && (
+          <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             {slides.map((c, k) => (
-              <button key={c.id} type="button" aria-label={`${c.brand} ${c.model}`} onClick={() => setI(k)} className="group py-2">
-                <span className={`block h-1 rounded-full transition-all ${k === i ? 'w-10 bg-white' : 'w-5 bg-white/45 group-hover:bg-white/70'}`} />
+              <button key={c.id} type="button" onClick={() => setI(k)} className="group text-left" aria-label={`Ver ${c.brand} ${c.model}`} aria-current={k === i}>
+                <span className="relative block h-px w-full overflow-hidden bg-white/25">
+                  {k === i && (
+                    <motion.span key={`${c.id}-${paused}`} className="absolute inset-y-0 left-0 bg-white" initial={{ width: paused ? '100%' : '0%' }} animate={{ width: '100%' }}
+                      transition={{ duration: paused ? 0 : SLIDE_MS / 1000, ease: 'linear' }} />
+                  )}
+                </span>
+                <span className={`mt-3 block text-xs transition ${k === i ? 'text-white' : 'text-white/45 group-hover:text-white/75'}`}>
+                  {c.brand} <b className="font-semibold">{c.model}</b>
+                </span>
               </button>
             ))}
           </div>
-        </>
-      )}
+        )}
+      </div>
     </section>
   )
 }
 
-function SearchPanel() {
-  const nav = useNavigate()
-  const [q, setQ] = useState('')
-  const brands = useMemo(() => {
-    const m = new Map<string, number>()
-    CARS.forEach((c) => m.set(c.brand, (m.get(c.brand) ?? 0) + 1))
-    return [...m].sort((a, b) => a[0].localeCompare(b[0]))
-  }, [])
-  const bodies = (Object.keys(BODY_LABEL) as BodyType[]).map((b) => ({ b, n: CARS.filter((c) => MODELS[c.shape].body === b).length })).filter((x) => x.n > 0)
+/** Números tirados do próprio estoque: prova concreta, sem inventar nada. */
+function Facts() {
+  const below = CARS.filter((c) => belowFipe(c) > 0).length
+  const min = Math.min(...CARS.map((c) => c.price))
+  const items = [
+    { v: String(CARS.length), l: 'carros no pátio hoje' },
+    { v: String(below), l: 'abaixo da Tabela FIPE' },
+    { v: money(min), l: 'é o preço de entrada' },
+    { v: money(Math.round(fromInstallment(min))), l: 'parcela a partir de*' },
+  ]
+  return (
+    <section className="border-b border-line bg-white">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-2 gap-px bg-line lg:grid-cols-4">
+        {items.map((it) => (
+          <div key={it.l} className="bg-white px-5 py-7 sm:px-8 sm:py-9">
+            <div className="num display text-[34px] sm:text-[44px]">{it.v}</div>
+            <div className="mt-1 text-sm text-muted">{it.l}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function SectionHead({ eyebrow, title, em, children }: { eyebrow: string; title: string; em?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <div>
+        <p className="eyebrow text-brand">{eyebrow}</p>
+        <h2 className="display mt-3 text-[40px] sm:text-[56px]">{title}{em && <> <em className="text-muted">{em}</em></>}</h2>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+const RANGES: { label: string; min?: number; max?: number }[] = [
+  { label: 'Até R$ 100 mil', max: 100000 },
+  { label: 'R$ 100 a 130 mil', min: 100000, max: 130000 },
+  { label: 'R$ 130 a 160 mil', min: 130000, max: 160000 },
+  { label: 'Acima de R$ 160 mil', min: 160000 },
+]
+
+/** Entrada por orçamento: poucas opções claras (lei de Hick) e a parcela como referência. */
+function Budget() {
+  const ranges = RANGES.map((r) => {
+    const list = CARS.filter((c) => (r.min === undefined || c.price > r.min) && (r.max === undefined || c.price <= r.max))
+    const cheapest = list.length ? Math.min(...list.map((c) => c.price)) : 0
+    const qs = new URLSearchParams()
+    if (r.min) qs.set('min', String(r.min))
+    if (r.max) qs.set('max', String(r.max))
+    return { ...r, n: list.length, cheapest, href: `/estoque?${qs}` }
+  }).filter((r) => r.n > 0)
+  const bodies = (Object.keys(BODY_LABEL) as BodyType[]).map((b) => ({ b, n: CARS.filter((c) => bodyOf(c) === b).length })).filter((x) => x.n > 0)
 
   return (
-    <section className="relative z-10 mx-auto -mt-10 max-w-7xl px-4 sm:px-6">
-      <div className="rounded-3xl bg-white p-5 shadow-lift ring-1 ring-black/[0.04] sm:p-8">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-          <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl lg:w-80">Qual carro você está procurando?</h2>
-          <form onSubmit={(e) => { e.preventDefault(); nav(`/estoque?q=${encodeURIComponent(q)}`) }} className="flex flex-1 overflow-hidden rounded-full border border-line bg-ink focus-within:border-slate-400">
-            <Search className="ml-5 size-5 self-center text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Marca, modelo ou versão" className="h-13 w-full bg-transparent px-3 outline-none placeholder:text-slate-400" aria-label="Buscar no estoque" />
-            <button className="m-1 rounded-full bg-graphite px-6 text-sm font-bold text-white transition hover:bg-brand">Buscar</button>
-          </form>
-          <Link to="/estoque" className="inline-flex items-center justify-center gap-2 rounded-full border border-graphite px-5 py-3 text-sm font-bold text-graphite transition hover:bg-graphite hover:text-white">
-            Ver todo o estoque <ArrowRight className="size-4" />
+    <section className="container-x mt-24 sm:mt-32">
+      <SectionHead eyebrow="Comece por aqui" title="Quanto você" em="quer investir?" />
+      <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {ranges.map((r) => (
+          <Link key={r.label} to={r.href} className="group card relative overflow-hidden p-6 transition duration-300 hover:-translate-y-1 hover:shadow-lift">
+            <div className="flex items-start justify-between">
+              <div className="text-lg font-semibold tracking-tight">{r.label}</div>
+              <ArrowUpRight className="size-5 text-muted transition group-hover:rotate-45 group-hover:text-night" />
+            </div>
+            <div className="mt-10 text-sm text-muted">{r.n} {r.n === 1 ? 'carro' : 'carros'} · parcelas desde</div>
+            <div className="num mt-1 text-[28px] font-semibold tracking-tight">{money(Math.round(fromInstallment(r.cheapest)))}<span className="text-base font-medium text-muted">/mês*</span></div>
           </Link>
-        </div>
+        ))}
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <span className="mr-2 text-sm text-muted">Ou pelo tipo:</span>
+        {bodies.map(({ b, n }) => (
+          <Link key={b} to={`/estoque?body=${b}`} className="chip">{BODY_LABEL[b]} <span className="text-muted">{n}</span></Link>
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-muted">*Simulação com 30% de entrada em 48x, taxa de {(STORE.financingMonthlyRate * 100).toFixed(2).replace('.', ',')}% a.m. Sujeita a análise de crédito.</p>
+    </section>
+  )
+}
 
-        <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          {brands.map(([b, n]) => (
-            <Link key={b} to={`/estoque?brand=${encodeURIComponent(b)}`} className="group rounded-2xl border border-line px-4 py-3.5 text-center transition hover:-translate-y-0.5 hover:border-graphite hover:shadow-soft">
-              <div className="text-sm font-extrabold tracking-tight text-slate-800 group-hover:text-brand">{b}</div>
-              <div className="text-[11px] text-slate-500">{n} {n === 1 ? 'veículo' : 'veículos'}</div>
-            </Link>
-          ))}
-          {bodies.map(({ b, n }) => (
-            <Link key={b} to={`/estoque?body=${b}`} className="group flex items-center justify-center gap-2.5 rounded-2xl border border-line px-4 py-3 transition hover:-translate-y-0.5 hover:border-graphite hover:shadow-soft">
-              <svg viewBox="0 0 24 24" className="size-7 shrink-0 text-slate-400 transition group-hover:text-brand" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><path d={BODY_ICON[b]} /></svg>
-              <div className="text-left">
-                <div className="text-sm font-bold text-slate-800">{BODY_LABEL[b]}</div>
-                <div className="text-[11px] text-slate-500">{n} {n === 1 ? 'veículo' : 'veículos'}</div>
+function Steps() {
+  const steps = [
+    { t: 'Escolha com calma', d: 'Fotos de vários ângulos, ficha técnica completa e o valor da Tabela FIPE em cada anúncio, para comparar sem pressa.' },
+    { t: 'Veja de perto', d: 'Tire dúvidas pelo WhatsApp e agende uma visita ou test drive no horário que for melhor para você.' },
+    { t: 'Saia dirigindo', d: 'Avaliamos seu usado na troca e cuidamos do financiamento e da transferência para você.' },
+  ]
+  return (
+    <section className="container-x mt-24 sm:mt-32">
+      <SectionHead eyebrow="Como funciona" title="Comprar aqui é" em="simples." />
+      <ol className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+        {steps.map((s, k) => (
+          <motion.li key={s.t} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, delay: k * 0.1, ease: EASE }}
+            className="border-t border-night pt-6">
+            <span className="display text-[56px] text-muted/60">0{k + 1}</span>
+            <h3 className="mt-3 text-xl font-semibold tracking-tight">{s.t}</h3>
+            <p className="mt-2 max-w-sm leading-relaxed text-muted">{s.d}</p>
+          </motion.li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function Promises() {
+  const icons = [ShieldCheck, Wrench, Repeat]
+  return (
+    <section className="grain relative mt-24 overflow-hidden bg-night py-20 text-white sm:mt-32 sm:py-28">
+      <div className="container-x relative grid gap-14 lg:grid-cols-[1fr_1.3fr] lg:items-center">
+        <div>
+          <p className="eyebrow text-white/50">Nosso compromisso</p>
+          <h2 className="display mt-4 text-[44px] sm:text-[64px]">Tranquilidade<br /><em className="text-white/55">antes e depois da compra.</em></h2>
+          <a href={whatsappLink('Olá! Quero avaliar meu carro para usar na troca.')} target="_blank" rel="noreferrer" className="btn-light mt-9">
+            Avaliar meu carro na troca <ArrowRight className="size-4" />
+          </a>
+        </div>
+        <div className="grid gap-px overflow-hidden rounded-[26px] bg-white/10 ring-1 ring-white/10">
+          {STORE.promises.map((p, k) => {
+            const Icon = icons[k % icons.length]
+            return (
+              <div key={p.title} className="flex gap-5 bg-night-2 p-6 sm:p-8">
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/10"><Icon className="size-5" /></span>
+                <div>
+                  <h3 className="text-lg font-semibold">{p.title}</h3>
+                  <p className="mt-1 text-white/60">{p.text}</p>
+                </div>
               </div>
-            </Link>
-          ))}
+            )
+          })}
         </div>
       </div>
     </section>
   )
 }
 
-function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+/**
+ * Onde estamos: a fachada real da loja, com o status "aberto agora" e o caminho até lá.
+ * Ver a porta de entrada antes de ir reduz a incerteza de visitar um lugar novo.
+ */
+function Visit() {
+  const [status, setStatus] = useState(() => storeStatus())
+  useEffect(() => {
+    const t = setInterval(() => setStatus(storeStatus()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  const rows = weekRows()
+  const pill = (
+    <span className="inline-flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-2 text-xs font-semibold text-night shadow-soft backdrop-blur">
+      <span className="relative flex size-2">
+        {status.open && <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-70" />}
+        <span className={`relative inline-flex size-2 rounded-full ${status.open ? 'bg-emerald-500' : 'bg-brand'}`} />
+      </span>
+      {status.label}
+    </span>
+  )
+
   return (
-    <div className="text-center">
-      <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{title}</h2>
-      {subtitle && <p className="mx-auto mt-2 max-w-xl text-slate-500">{subtitle}</p>}
-      <span className="mx-auto mt-4 block h-1 w-12 rounded-full bg-brand" />
-    </div>
+    <section id="visite" className="container-x mt-24 scroll-mt-24 sm:mt-32">
+      <div className="overflow-hidden rounded-[30px] bg-white ring-1 ring-black/[0.05]">
+        <div className="relative bg-night">
+          <div className="relative h-[200px] overflow-hidden sm:h-[420px] lg:h-[440px]">
+            <motion.img
+              src={asset('brand/fachada.webp')} alt={`Fachada da ${STORE.name}, em ${STORE.city}`} loading="lazy"
+              initial={{ scale: 1.08 }} whileInView={{ scale: 1 }} viewport={{ once: true }} transition={{ duration: 2.4, ease: EASE }}
+              className="absolute inset-0 size-full object-cover object-[42%_30%] sm:object-[42%_15%]"
+            />
+            {/* véu: no celular só funde a foto com o texto abaixo; nas telas maiores o texto fica sobre a foto */}
+            <div className="absolute inset-0 bg-gradient-to-t from-night to-transparent to-35% sm:from-5% sm:via-night/40 sm:via-40% sm:to-65%" />
+            <div className="absolute left-8 top-8 hidden sm:block">{pill}</div>
+          </div>
+
+          <div className="relative flex flex-col gap-6 px-6 pb-7 pt-2 text-white sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-10 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <div className="mb-5 sm:hidden">{pill}</div>
+              <p className="eyebrow text-white/70">Onde estamos · {STORE.city}/{STORE.state}</p>
+              <h2 className="display mt-3 text-[38px] sm:text-[60px]">Venha tomar <em className="text-white/65">um café com a gente.</em></h2>
+            </div>
+            <a href={mapsLink()} target="_blank" rel="noreferrer" className="btn-light shrink-0 self-start lg:self-auto">
+              <Navigation className="size-4" /> Como chegar
+            </a>
+          </div>
+        </div>
+
+        <div className="grid gap-px bg-line md:grid-cols-3">
+          <div className="bg-white p-6 sm:p-8">
+            <div className="flex items-center gap-2 text-sm font-semibold"><MapPin className="size-4 text-brand" /> Endereço</div>
+            <p className="mt-3 text-[15px] leading-relaxed text-night/80">{STORE.address}<br /><span className="text-night/55">CEP {STORE.cep}</span></p>
+            <a href={mapsLink()} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold underline decoration-line underline-offset-4 hover:decoration-night">
+              Abrir no mapa <ArrowUpRight className="size-3.5" />
+            </a>
+          </div>
+          <div className="bg-white p-6 sm:p-8">
+            <div className="flex items-center gap-2 text-sm font-semibold"><Clock className="size-4 text-brand" /> Horário</div>
+            <dl className="mt-3 space-y-1.5 text-[15px]">
+              {rows.map((r) => {
+                const isToday = r.days.includes(status.today)
+                return (
+                  <div key={r.label} className={`flex justify-between gap-4 ${isToday ? 'font-semibold text-night' : 'text-night/70'}`}>
+                    <dt>{r.label}{isToday && <span className="ml-2 rounded-full bg-paper-2 px-2 py-0.5 text-[11px] font-semibold">hoje</span>}</dt>
+                    <dd className="num">{r.hours}</dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </div>
+          <div className="bg-white p-6 sm:p-8">
+            <div className="flex items-center gap-2 text-sm font-semibold"><Coffee className="size-4 text-brand" /> Avise que está vindo</div>
+            <p className="mt-3 text-[15px] leading-relaxed text-night/70">Mande um oi antes: deixamos o carro que você quer ver separado e o café passado.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={whatsappLink('Olá! Quero agendar uma visita à loja.')} target="_blank" rel="noreferrer" className="btn-whatsapp px-5 py-3"><WhatsAppIcon className="size-4" /> Agendar visita</a>
+              <a href={`tel:+${STORE.phone}`} className="btn-outline px-5 py-3"><Phone className="size-4" /> Ligar</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
 
 export default function Home() {
   const { recent } = useGarage()
+  const featured = CARS.filter((c) => c.featured).slice(0, 3)
+  const latest = [...CARS].filter((c) => !featured.includes(c)).sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 6)
   const recentCars = recent.map(getCar).filter(Boolean).slice(0, 3) as Car[]
-  const latest = [...CARS].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 6)
 
   return (
     <>
       <Hero />
-      <SearchPanel />
+      <Facts />
 
-      <section className="mx-auto mt-20 max-w-7xl px-4 sm:px-6">
-        <SectionTitle title="Últimas novidades" subtitle="Os carros que acabaram de chegar ao nosso pátio. Toque em um carro para ver todas as fotos." />
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="container-x mt-24 sm:mt-32">
+        <SectionHead eyebrow="Escolhas da semana" title="Os mais" em="desejados do pátio.">
+          <Link to="/estoque" className="btn-outline self-start md:self-auto">Ver todos os {CARS.length} <ArrowRight className="size-4" /></Link>
+        </SectionHead>
+        <div className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          {featured.map((c, k) => <CarCard key={c.id} car={c} index={k} size="lg" />)}
+        </div>
+      </section>
+
+      <Budget />
+
+      <section className="container-x mt-24 sm:mt-32">
+        <SectionHead eyebrow="Recém-chegados" title="Acabaram de" em="chegar." />
+        <div className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
           {latest.map((c, k) => <CarCard key={c.id} car={c} index={k} />)}
         </div>
-        <div className="mt-10 text-center">
-          <Link to="/estoque" className="inline-flex items-center gap-2 rounded-full bg-graphite px-7 py-3.5 text-sm font-bold text-white transition hover:bg-brand">
-            Ver todo o estoque <ArrowRight className="size-4" />
-          </Link>
+        <div className="mt-14 flex justify-center">
+          <Link to="/estoque" className="btn-dark px-8 py-4">Ver o estoque completo <ArrowRight className="size-4" /></Link>
         </div>
       </section>
 
       {recentCars.length > 0 && (
-        <section className="mx-auto mt-20 max-w-7xl px-4 sm:px-6">
-          <h2 className="text-xl font-extrabold tracking-tight">Vistos recentemente</h2>
-          <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="container-x mt-24">
+          <h2 className="text-xl font-semibold tracking-tight">Continue de onde parou</h2>
+          <div className="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {recentCars.map((c, k) => <CarCard key={c.id} car={c} index={k} />)}
           </div>
         </section>
       )}
 
-      {/* diferenciais */}
-      <section className="mt-24 bg-graphite py-16 text-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <h2 className="text-center text-3xl font-extrabold tracking-tight sm:text-4xl">Por que comprar na Classe A</h2>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {[
-              { icon: ShieldCheck, t: 'Procedência verificada', d: 'Cada carro passa por vistoria antes de entrar no nosso estoque.' },
-              { icon: Repeat, t: 'Seu usado na troca', d: 'Avaliamos o seu carro e usamos o valor como entrada.' },
-              { icon: Landmark, t: 'Financiamento facilitado', d: 'Trabalhamos com os principais bancos para buscar a melhor taxa.' },
-            ].map(({ icon: Icon, t, d }, k) => (
-              <motion.div key={t} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: k * 0.08 }}
-                className="rounded-2xl bg-white p-6 text-slate-800">
-                <div className="grid size-12 place-items-center rounded-xl bg-brand-50 text-brand"><Icon className="size-6" /></div>
-                <h3 className="mt-4 text-lg font-extrabold">{t}</h3>
-                <p className="mt-1 text-sm text-slate-500">{d}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* venda/troca + financiamento, com foto real do pátio no meio */}
-      <section className="mx-auto mt-20 max-w-7xl px-4 sm:px-6">
-        <div className="grid overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-black/[0.04] lg:grid-cols-[1fr_1.1fr_1fr]">
-          <div className="flex flex-col p-8">
-            <Repeat className="size-7 text-brand" />
-            <h3 className="mt-4 text-2xl font-extrabold tracking-tight">Venda ou troque seu carro</h3>
-            <p className="mt-2 text-slate-500">Mande fotos do seu carro pelo WhatsApp e receba uma avaliação sem sair de casa.</p>
-            <a href={whatsappLink('Olá! Quero avaliar meu carro para venda/troca.')} target="_blank" rel="noreferrer" className="mt-6 inline-flex w-fit items-center gap-2 rounded-full bg-graphite px-6 py-3 text-sm font-bold text-white transition hover:bg-brand">
-              Avaliar meu carro
-            </a>
-          </div>
-          <div className="relative min-h-60">
-            <img src="/brand/patio-1.png" alt="Pátio da Classe A Veículos" loading="lazy" className="absolute inset-0 size-full object-cover" />
-          </div>
-          <div className="flex flex-col p-8">
-            <Landmark className="size-7 text-brand" />
-            <h3 className="mt-4 text-2xl font-extrabold tracking-tight">Financie seu próximo carro</h3>
-            <p className="mt-2 text-slate-500">Simule as parcelas na página de cada carro ou fale com a gente para uma proposta.</p>
-            <a href={whatsappLink('Olá! Quero fazer uma simulação de financiamento.')} target="_blank" rel="noreferrer" className="mt-6 inline-flex w-fit items-center gap-2 rounded-full bg-graphite px-6 py-3 text-sm font-bold text-white transition hover:bg-brand">
-              Fazer uma simulação
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* contato */}
-      <section className="mx-auto mt-20 max-w-7xl px-4 sm:px-6">
-        <SectionTitle title="Venha nos visitar" />
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
-          <div className="relative min-h-64 overflow-hidden rounded-3xl">
-            <img src="/brand/patio-2.png" alt="Carro no pátio da Classe A Veículos" loading="lazy" className="absolute inset-0 size-full object-cover object-[50%_70%]" />
-          </div>
-          <div className="flex flex-col justify-center rounded-3xl bg-white p-8 shadow-soft ring-1 ring-black/[0.04]">
-            <h3 className="text-2xl font-extrabold tracking-tight">{STORE.name}</h3>
-            <ul className="mt-5 space-y-3 text-slate-600">
-              <li className="flex gap-3"><MapPin className="mt-0.5 size-5 shrink-0 text-brand" />{STORE.address}</li>
-              <li className="flex gap-3"><Phone className="mt-0.5 size-5 shrink-0 text-brand" />{STORE.phoneLabel}</li>
-              <li className="flex gap-3"><Clock className="mt-0.5 size-5 shrink-0 text-brand" />{STORE.hours}</li>
-            </ul>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <a href={whatsappLink('Olá! Vim pelo site da Classe A Veículos.')} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-6 py-3 text-sm font-bold text-white transition hover:brightness-105">
-                <WhatsAppIcon className="size-4.5" /> Chamar no WhatsApp
-              </a>
-              <a href={`https://instagram.com/${STORE.instagram}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 text-sm font-bold transition hover:border-graphite">
-                <InstagramIcon className="size-4.5" /> @{STORE.instagram}
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
+      <Steps />
+      <Promises />
+      <Visit />
     </>
   )
 }

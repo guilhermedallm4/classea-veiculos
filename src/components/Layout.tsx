@@ -1,31 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Heart, Scale, Menu, X, MapPin, Clock, Phone } from 'lucide-react'
-import { STORE, whatsappLink } from '../config'
+import { Heart, Scale, Menu, X, MapPin, Clock, Phone, ArrowUpRight } from 'lucide-react'
+import { STORE, whatsappLink, type Seller } from '../config'
 import { useGarage } from '../lib/garage'
 import { useToasts } from '../lib/toast'
 import { getCar } from '../data/cars'
 import { InstagramIcon, Logo, WhatsAppIcon } from './icons'
 import { CarPhoto } from './CarPhoto'
+import photoCredits from '../data/photoCredits.json'
 
 const HELLO = 'Olá! Vim pelo site da Classe A Veículos e gostaria de mais informações.'
-
-function TopBar() {
-  return (
-    <div className="bg-graphite text-[12px] text-white/80">
-      <div className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-6 px-4 sm:justify-between sm:px-6">
-        <span className="inline-flex items-center gap-1.5"><Clock className="size-3.5 text-brand" /><b className="font-semibold text-white">Horário:</b> {STORE.hours}</span>
-        <span className="hidden items-center gap-5 sm:inline-flex">
-          <span className="inline-flex items-center gap-1.5"><MapPin className="size-3.5 text-brand" />{STORE.city}/{STORE.state}</span>
-          <a href={`https://instagram.com/${STORE.instagram}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-white">
-            <InstagramIcon className="size-3.5" />@{STORE.instagram}
-          </a>
-        </span>
-      </div>
-    </div>
-  )
-}
+const SELL = 'Olá! Quero vender/trocar meu carro. Podem avaliar?'
+const FINANCE = 'Olá! Quero simular um financiamento.'
 
 function Header() {
   const { favorites, compare } = useGarage()
@@ -34,59 +21,59 @@ function Header() {
   const loc = useLocation()
   useEffect(() => { setOpen(false) }, [loc.pathname, loc.search])
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 40)
+    const on = () => setScrolled(window.scrollY > 24)
     on()
     window.addEventListener('scroll', on, { passive: true })
     return () => window.removeEventListener('scroll', on)
   }, [])
 
+  // na página inicial o cabeçalho flutua transparente sobre a foto do banner
+  const clear = loc.pathname === '/' && !scrolled && !open
+  const tone = clear ? 'text-white' : 'text-night'
   const link = ({ isActive }: { isActive: boolean }) =>
-    `relative py-2 text-[13px] font-bold uppercase tracking-wide transition after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-brand after:transition ${isActive ? 'text-slate-900 after:scale-x-100' : 'text-slate-600 after:scale-x-0 hover:text-slate-900 hover:after:scale-x-100'}`
-  const counter = (v: number) => v > 0 && <span className="absolute -right-3 -top-1 grid size-4.5 place-items-center rounded-full bg-brand text-[10px] font-bold text-white">{v}</span>
+    `relative py-2 text-[14px] font-medium transition after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:bg-current after:transition after:duration-300 ${isActive ? 'after:scale-x-100' : 'opacity-80 after:scale-x-0 hover:opacity-100 hover:after:scale-x-100'}`
+  const counter = (v: number) => v > 0 && <span className="absolute -right-2.5 -top-1.5 grid size-4 place-items-center rounded-full bg-brand text-[10px] font-bold text-white">{v}</span>
 
   return (
-    <header className={`sticky top-0 z-40 border-b bg-white/95 backdrop-blur transition ${scrolled ? 'border-line shadow-soft' : 'border-transparent'}`}>
-      <div className={`mx-auto flex max-w-7xl items-center gap-6 px-4 transition-all sm:px-6 ${scrolled ? 'h-16' : 'h-20'}`}>
+    <header className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${clear ? 'bg-transparent' : 'glass border-b border-black/[0.06]'} ${tone}`}>
+      <div className="container-x flex h-[72px] items-center gap-8">
         <Link to="/" aria-label="Classe A Veículos — início" className="shrink-0">
-          <Logo className={`transition-all ${scrolled ? 'h-11' : 'h-14'}`} />
+          <Logo tone={clear ? 'dark' : 'light'} className="h-11" />
         </Link>
-        <nav className="ml-auto hidden items-center gap-7 lg:flex">
-          <NavLink to="/" end className={link}>Início</NavLink>
+        <nav className="hidden items-center gap-7 lg:flex">
           <NavLink to="/estoque" className={link}>Estoque</NavLink>
-          <a href={whatsappLink('Olá! Quero vender/trocar meu carro. Podem avaliar?')} target="_blank" rel="noreferrer" className={link({ isActive: false })}>Venda seu carro</a>
-          <a href={whatsappLink('Olá! Quero simular um financiamento.')} target="_blank" rel="noreferrer" className={link({ isActive: false })}>Financie</a>
-          <NavLink to="/favoritos" className={link} title="Favoritos"><span className="relative inline-flex"><Heart className="size-4.5" />{counter(favorites.length)}</span></NavLink>
-          <NavLink to="/comparar" className={link} title="Comparar"><span className="relative inline-flex"><Scale className="size-4.5" />{counter(compare.length)}</span></NavLink>
+          <a href={whatsappLink(SELL)} target="_blank" rel="noreferrer" className={link({ isActive: false })}>Venda seu carro</a>
+          <a href={whatsappLink(FINANCE)} target="_blank" rel="noreferrer" className={link({ isActive: false })}>Financiamento</a>
+          <Link to="/#visite" className={link({ isActive: false })}>Onde estamos</Link>
         </nav>
-        <div className="ml-auto hidden items-center gap-4 lg:ml-0 lg:flex">
-          <a href={`tel:+${STORE.whatsapp}`} className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-800 hover:text-brand">
-            <Phone className="size-4" />{STORE.phoneLabel}
-          </a>
-          <a href={whatsappLink(HELLO)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-4 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-8px_rgba(37,211,102,0.7)] transition hover:brightness-105">
-            <WhatsAppIcon className="size-4.5" /> WhatsApp
+        <div className="ml-auto hidden items-center gap-6 lg:flex">
+          <NavLink to="/favoritos" className={link} title="Favoritos" aria-label="Favoritos"><span className="relative inline-flex"><Heart className="size-[18px]" />{counter(favorites.length)}</span></NavLink>
+          <NavLink to="/comparar" className={link} title="Comparar" aria-label="Comparar"><span className="relative inline-flex"><Scale className="size-[18px]" />{counter(compare.length)}</span></NavLink>
+          <a href={whatsappLink(HELLO)} target="_blank" rel="noreferrer" className={`btn px-5 py-2.5 ${clear ? 'bg-white text-night hover:bg-white/90' : 'bg-night text-white hover:bg-night-3'}`}>
+            <WhatsAppIcon className="size-4" /> Falar com a loja
           </a>
         </div>
-        <button type="button" onClick={() => setOpen((v) => !v)} className="ml-auto grid size-11 place-items-center rounded-full bg-ink-3 lg:hidden" aria-label="Menu" aria-expanded={open}>
+        <button type="button" onClick={() => setOpen((v) => !v)} className={`ml-auto grid size-11 place-items-center rounded-full lg:hidden ${clear ? 'bg-white/15 backdrop-blur' : 'bg-paper-2'}`} aria-label="Menu" aria-expanded={open}>
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
       <AnimatePresence>
         {open && (
           <motion.nav initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden border-t border-line bg-white lg:hidden">
-            <div className="flex flex-col p-3 text-[15px] font-semibold">
+            <div className="container-x flex flex-col py-3 text-[17px] font-medium">
               {[
                 ['Início', '/'],
-                ['Estoque', '/estoque'],
+                ['Estoque completo', '/estoque'],
                 [`Favoritos (${favorites.length})`, '/favoritos'],
                 [`Comparar (${compare.length})`, '/comparar'],
               ].map(([l, to]) => (
-                <Link key={to} to={to} className="rounded-xl px-3 py-3 hover:bg-ink">{l}</Link>
+                <Link key={to} to={to} className="border-b border-line py-3.5">{l}</Link>
               ))}
-              <a href={whatsappLink('Olá! Quero vender/trocar meu carro. Podem avaliar?')} target="_blank" rel="noreferrer" className="rounded-xl px-3 py-3 hover:bg-ink">Venda seu carro</a>
-              <a href={whatsappLink('Olá! Quero simular um financiamento.')} target="_blank" rel="noreferrer" className="rounded-xl px-3 py-3 hover:bg-ink">Financie</a>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <a href={`tel:+${STORE.whatsapp}`} className="flex items-center justify-center gap-2 rounded-xl border border-line py-3 text-sm"><Phone className="size-4" /> Ligar</a>
-                <a href={whatsappLink(HELLO)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-xl bg-[#25d366] py-3 text-sm text-white"><WhatsAppIcon className="size-4" /> WhatsApp</a>
+              <a href={whatsappLink(SELL)} target="_blank" rel="noreferrer" className="border-b border-line py-3.5">Venda seu carro</a>
+              <a href={whatsappLink(FINANCE)} target="_blank" rel="noreferrer" className="py-3.5">Financiamento</a>
+              <div className="mt-2 grid grid-cols-2 gap-2 pb-2">
+                <a href={`tel:+${STORE.phone}`} className="btn-outline py-3"><Phone className="size-4" /> Ligar</a>
+                <a href={whatsappLink(HELLO)} target="_blank" rel="noreferrer" className="btn-whatsapp py-3"><WhatsAppIcon className="size-4" /> WhatsApp</a>
               </div>
             </div>
           </motion.nav>
@@ -98,35 +85,50 @@ function Header() {
 
 function Footer() {
   return (
-    <footer className="mt-24 bg-graphite text-white/70">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div>
-          <Logo tone="dark" className="h-16" />
-          <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/60">
-            Seminovos e usados selecionados em {STORE.city}/{STORE.state}. Veja as fotos, a ficha técnica e fale com a gente pelo WhatsApp.
-          </p>
-          <div className="mt-5 flex gap-2">
-            <a href={`https://instagram.com/${STORE.instagram}`} target="_blank" rel="noreferrer" aria-label="Instagram" className="grid size-10 place-items-center rounded-full bg-white/10 transition hover:bg-brand hover:text-white"><InstagramIcon className="size-4.5" /></a>
-            <a href={whatsappLink(HELLO)} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="grid size-10 place-items-center rounded-full bg-white/10 transition hover:bg-[#25d366] hover:text-white"><WhatsAppIcon className="size-4.5" /></a>
+    <footer className="grain relative mt-28 overflow-hidden bg-night text-white">
+      <div className="container-x relative py-20">
+        <div className="grid gap-10 border-b border-white/10 pb-16 lg:grid-cols-[1.4fr_1fr] lg:items-end">
+          <h2 className="display text-[44px] sm:text-[64px] lg:text-[80px]">
+            Seu próximo carro<br /><em className="text-white/55">está em {STORE.city}.</em>
+          </h2>
+          <div className="flex flex-wrap gap-3 lg:justify-end">
+            <Link to="/estoque" className="btn-light">Ver o estoque <ArrowUpRight className="size-4" /></Link>
+            <a href={whatsappLink(HELLO)} target="_blank" rel="noreferrer" className="btn-whatsapp"><WhatsAppIcon className="size-4" /> Chamar no WhatsApp</a>
           </div>
         </div>
-        <div className="space-y-3 text-sm">
-          <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-white">Contato</h4>
-          <p className="flex gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-brand" />{STORE.address}</p>
-          <p className="flex gap-2.5"><Phone className="mt-0.5 size-4 shrink-0 text-brand" />{STORE.phoneLabel}</p>
-          <p className="flex gap-2.5"><Clock className="mt-0.5 size-4 shrink-0 text-brand" />{STORE.hours}</p>
-        </div>
-        <div className="space-y-2.5 text-sm">
-          <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-white">Navegue</h4>
-          <Link to="/estoque" className="block hover:text-white">Estoque completo</Link>
-          <Link to="/estoque?body=suv" className="block hover:text-white">SUVs</Link>
-          <Link to="/estoque?body=pickup" className="block hover:text-white">Picapes</Link>
-          <Link to="/estoque?body=hatch" className="block hover:text-white">Hatches</Link>
-          <Link to="/favoritos" className="block hover:text-white">Meus favoritos</Link>
+        <div className="grid gap-10 pt-14 text-sm text-white/60 md:grid-cols-[1.3fr_1fr_1fr_1fr]">
+          <div>
+            <Logo tone="dark" className="h-14" />
+            <p className="mt-5 max-w-xs leading-relaxed">Seminovos selecionados em {STORE.city}/{STORE.state}, com laudo, procedência e atendimento de perto.</p>
+          </div>
+          <div className="space-y-3">
+            <h4 className="eyebrow text-white/40">Visite</h4>
+            <p className="flex gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-white/40" /><span>{STORE.address}<br />CEP {STORE.cep}</span></p>
+            <p className="flex gap-2.5"><Clock className="mt-0.5 size-4 shrink-0 text-white/40" />{STORE.hours}</p>
+          </div>
+          <div className="space-y-3">
+            <h4 className="eyebrow text-white/40">Fale com a gente</h4>
+            <a href={`tel:+${STORE.phone}`} className="flex gap-2.5 hover:text-white"><Phone className="mt-0.5 size-4 shrink-0 text-white/40" />{STORE.phoneLabel}</a>
+            {STORE.sellers.map((s) => (
+              <a key={s.whatsapp} data-direct href={whatsappLink(HELLO, s)} target="_blank" rel="noreferrer" className="flex gap-2.5 hover:text-white"><WhatsAppIcon className="mt-0.5 size-4 shrink-0 text-white/40" /><span>{s.name} <span className="text-white/40">· {s.label}</span></span></a>
+            ))}
+            <a href={`https://instagram.com/${STORE.instagram}`} target="_blank" rel="noreferrer" className="flex gap-2.5 hover:text-white"><InstagramIcon className="mt-0.5 size-4 shrink-0 text-white/40" />@{STORE.instagram}</a>
+          </div>
+          <div className="space-y-3">
+            <h4 className="eyebrow text-white/40">Navegue</h4>
+            <Link to="/estoque?body=suv" className="block hover:text-white">SUVs</Link>
+            <Link to="/estoque?body=pickup" className="block hover:text-white">Picapes</Link>
+            <Link to="/estoque?body=sedan" className="block hover:text-white">Sedãs</Link>
+            <Link to="/estoque?body=hatch" className="block hover:text-white">Hatches</Link>
+            <Link to="/favoritos" className="block hover:text-white">Meus favoritos</Link>
+          </div>
         </div>
       </div>
-      <div className="border-t border-white/10 px-4 py-5 text-center text-xs text-white/40">
-        © {new Date().getFullYear()} {STORE.name} · {STORE.city}/{STORE.state}. Preços e condições sujeitos a alteração sem aviso prévio. Financiamento sujeito a análise de crédito.
+      <div className="relative border-t border-white/10">
+        <div className="container-x flex flex-col gap-2 py-6 text-xs text-white/35 sm:flex-row sm:justify-between">
+          <span>© {new Date().getFullYear()} {STORE.name}. Preços e condições sujeitos a alteração. Financiamento sujeito a análise de crédito.</span>
+          {photoCredits.length > 0 && <Link to="/creditos" className="hover:text-white/70">Fotos ilustrativas · créditos</Link>}
+        </div>
       </div>
     </footer>
   )
@@ -139,7 +141,7 @@ function Toaster() {
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div key={t.id} initial={{ opacity: 0, y: -12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }}
-            className="rounded-full bg-graphite px-4 py-2 text-sm font-medium text-white shadow-xl">
+            className="rounded-full bg-night px-4 py-2.5 text-sm font-medium text-white shadow-xl">
             {t.text}
           </motion.div>
         ))}
@@ -162,15 +164,15 @@ function CompareBar() {
               {compare.map((id) => {
                 const c = getCar(id)
                 return c ? (
-                  <button key={id} type="button" onClick={() => toggleCompare(id)} title="Remover" className="flex shrink-0 items-center gap-2 rounded-xl bg-ink-3 py-1 pl-1 pr-2.5 text-xs font-semibold hover:bg-slate-200">
+                  <button key={id} type="button" onClick={() => toggleCompare(id)} title="Remover" className="flex shrink-0 items-center gap-2 rounded-xl bg-paper-2 py-1 pl-1 pr-2.5 text-xs font-semibold hover:bg-line">
                     <CarPhoto car={c} className="h-8 w-11 rounded-lg" />
-                    {c.model}<X className="size-3 text-slate-500" />
+                    {c.model}<X className="size-3 text-muted" />
                   </button>
                 ) : null
               })}
             </div>
-            <button type="button" onClick={clearCompare} className="hidden text-xs text-slate-500 hover:text-slate-900 sm:block">Limpar</button>
-            <Link to="/comparar" className="shrink-0 rounded-xl bg-graphite px-4 py-2.5 text-sm font-bold text-white hover:bg-brand">Comparar ({compare.length})</Link>
+            <button type="button" onClick={clearCompare} className="hidden text-xs text-muted hover:text-night sm:block">Limpar</button>
+            <Link to="/comparar" className="btn-dark shrink-0 rounded-xl px-4 py-2.5">Comparar ({compare.length})</Link>
           </div>
         </motion.div>
       )}
@@ -188,27 +190,96 @@ function FloatingWhatsApp() {
       target="_blank"
       rel="noreferrer"
       aria-label="Falar no WhatsApp"
-      className={`fixed bottom-4 right-4 z-40 size-14 place-items-center rounded-full bg-[#25d366] text-white shadow-[0_10px_30px_-6px_rgba(37,211,102,0.65)] transition hover:scale-105 sm:bottom-6 sm:right-6 ${onCar ? 'hidden lg:grid' : 'grid'}`}
+      className={`fixed bottom-4 right-4 z-40 size-14 place-items-center rounded-full bg-whatsapp text-white shadow-[0_10px_30px_-6px_rgba(37,211,102,0.65)] transition hover:scale-105 sm:bottom-6 sm:right-6 ${onCar ? 'hidden lg:grid' : 'grid'}`}
     >
       <WhatsAppIcon className="size-7" />
     </a>
   )
 }
 
+/**
+ * A loja atende por mais de um WhatsApp. Qualquer link wa.me do site passa por aqui:
+ * em vez de abrir direto, pergunta com quem a pessoa quer falar e mantém a mensagem pronta.
+ * Links com `data-direct` (já apontam para um vendedor) abrem direto.
+ */
+function SellerPicker() {
+  const [text, setText] = useState<string | null>(null)
+  useEffect(() => {
+    if (STORE.sellers.length < 2) return
+    const on = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = (e.target as Element | null)?.closest?.('a[href^="https://wa.me/"]') as HTMLAnchorElement | null
+      if (!a || a.dataset.direct !== undefined) return
+      e.preventDefault()
+      setText(new URL(a.href).searchParams.get('text') ?? '')
+    }
+    document.addEventListener('click', on)
+    return () => document.removeEventListener('click', on)
+  }, [])
+  useEffect(() => {
+    if (text === null) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setText(null)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [text])
+  const close = () => setText(null)
+  const href = (s: Seller) => `https://wa.me/${s.whatsapp}?text=${encodeURIComponent(text ?? '')}`
+  return (
+    <AnimatePresence>
+      {text !== null && (
+        <motion.div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <button type="button" aria-label="Fechar" onClick={close} className="absolute inset-0 bg-night/55 backdrop-blur-[2px]" />
+          <motion.div role="dialog" aria-modal="true" aria-labelledby="seller-title"
+            initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: 'spring', damping: 26, stiffness: 300 }}
+            className="relative w-full max-w-md rounded-t-[28px] bg-white p-6 pb-8 shadow-lift sm:rounded-[28px] sm:p-8">
+            <button type="button" onClick={close} aria-label="Fechar" className="absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-paper-2 text-muted hover:text-night"><X className="size-4" /></button>
+            <p className="eyebrow text-muted">WhatsApp</p>
+            <h2 id="seller-title" className="display mt-2 text-[34px]">Com quem você <em className="text-muted">quer falar?</em></h2>
+            <p className="mt-2 text-sm text-muted">Os dois atendem pelo WhatsApp. A mensagem já vai pronta, é só enviar.</p>
+            <div className="mt-6 space-y-2.5">
+              {STORE.sellers.map((s) => (
+                <a key={s.whatsapp} data-direct href={href(s)} target="_blank" rel="noreferrer" onClick={close}
+                  className="group flex items-center gap-4 rounded-2xl border border-line p-3.5 pr-4 transition hover:border-night hover:bg-paper">
+                  <span className="display grid size-12 shrink-0 place-items-center rounded-full bg-night text-[22px] text-white">{s.name[0]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{s.name}</span>
+                    <span className="num block text-sm text-muted">{s.label}</span>
+                  </span>
+                  <span className="grid size-10 place-items-center rounded-full bg-whatsapp text-white transition group-hover:scale-105"><WhatsAppIcon className="size-5" /></span>
+                </a>
+              ))}
+            </div>
+            <a href={`tel:+${STORE.phone}`} className="mt-5 flex items-center justify-center gap-2 text-sm text-muted hover:text-night">
+              <Phone className="size-4" /> Prefere ligar? <span className="num font-semibold text-night">{STORE.phoneLabel}</span>
+            </a>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
 export default function Layout() {
   const loc = useLocation()
-  useEffect(() => { window.scrollTo({ top: 0 }) }, [loc.pathname])
+  useEffect(() => {
+    if (loc.hash) {
+      const el = document.getElementById(loc.hash.slice(1))
+      if (el) return void setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 50)
+    }
+    window.scrollTo({ top: 0 })
+  }, [loc.pathname, loc.hash])
+  const home = loc.pathname === '/'
   return (
     <div className="flex min-h-dvh flex-col">
-      <TopBar />
       <Header />
-      <main className="flex-1">
+      <main className={`flex-1 ${home ? '' : 'pt-[72px]'}`}>
         <Outlet />
       </main>
       <Footer />
       <Toaster />
       <CompareBar />
       <FloatingWhatsApp />
+      <SellerPicker />
     </div>
   )
 }

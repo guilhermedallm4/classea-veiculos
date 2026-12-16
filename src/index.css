@@ -1,41 +1,76 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  /* cores da logo: vermelho da linha do carro + grafite/preto do "ClasseA" */
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+
+  /* papel (fundo quente) e noite (superfícies escuras) */
+  --color-paper: #f4f2ee;
+  --color-paper-2: #ebe8e2;
+  --color-night: #0e0f11;
+  --color-night-2: #17181b;
+  --color-night-3: #25272b;
+  --color-muted: #6c6c70;
+  --color-line: #e3dfd7;
+
+  /* vermelho da logo, usado com parcimônia: só para o que deve saltar aos olhos */
   --color-brand: #d61e22;
-  --color-brand-600: #b5171b;
-  --color-brand-50: #fdeeee;
-  --color-accent: #d61e22;
-  --color-navy: #16171b; /* grafite (botões, barra do topo, rodapé) */
-  --color-graphite: #16171b;
-  --color-graphite-2: #2a2c32;
-  --color-ink: #f6f7f9;
-  --color-ink-2: #ffffff;
-  --color-ink-3: #eef0f3;
-  --color-line: #e5e7eb;
+  --color-brand-600: #b3161a;
+  --color-brand-50: #fbeceb;
+
+  /* economia em relação à FIPE */
+  --color-save: #17704a;
+  --color-save-50: #e7f3ec;
+
+  --color-whatsapp: #25d366;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html { scroll-behavior: smooth; }
 body {
-  @apply bg-ink text-slate-800 antialiased font-sans;
+  @apply bg-paper text-night antialiased font-sans;
+  font-feature-settings: "ss01", "cv11";
   -webkit-tap-highlight-color: transparent;
 }
 ::selection { background: var(--color-brand); color: #fff; }
 
+@utility container-x { @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8; }
+@utility eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.18em]; }
+@utility display { @apply font-serif font-normal leading-[0.95] tracking-[-0.01em]; }
+@utility num { font-variant-numeric: tabular-nums; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition duration-200 active:scale-[0.98]; }
+@utility btn-dark { @apply btn bg-night text-white hover:bg-night-3; }
+@utility btn-light { @apply btn bg-white text-night hover:bg-paper-2; }
+@utility btn-brand { @apply btn bg-brand text-white hover:bg-brand-600; }
+@utility btn-outline { @apply btn border border-night/15 text-night hover:border-night/40; }
+@utility btn-whatsapp { @apply btn bg-whatsapp text-white shadow-[0_10px_24px_-12px_rgba(37,211,102,0.9)] hover:brightness-105; }
+@utility card { @apply rounded-[22px] bg-white ring-1 ring-black/[0.05]; }
+@utility chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-sm text-night/80 transition hover:border-night/30; }
+@utility chip-on { @apply border-night bg-night text-white hover:border-night; }
+
 .glass {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
 }
-.shadow-soft { box-shadow: 0 1px 2px rgba(16, 17, 20, 0.04), 0 10px 30px -14px rgba(16, 17, 20, 0.16); }
-.shadow-lift { box-shadow: 0 2px 4px rgba(16, 17, 20, 0.04), 0 24px 48px -20px rgba(16, 17, 20, 0.28); }
+.shadow-soft { box-shadow: 0 1px 2px rgba(14, 15, 17, 0.04), 0 12px 32px -18px rgba(14, 15, 17, 0.22); }
+.shadow-lift { box-shadow: 0 2px 6px rgba(14, 15, 17, 0.05), 0 30px 60px -28px rgba(14, 15, 17, 0.35); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
-/* imagens das fotos: carregam com um leve fade */
-.photo { background: linear-gradient(110deg, #eceef1 8%, #f5f6f8 18%, #eceef1 33%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+/* foto carregando: brilho suave */
+.photo { background: linear-gradient(110deg, #e9e6e0 8%, #f3f1ec 18%, #e9e6e0 33%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { to { background-position-x: -200%; } }
 
-input[type="range"] { accent-color: var(--color-brand); }
+/* textura sutil de grão nas áreas escuras, para não parecer "chapado" */
+.grain::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+input[type="range"] { accent-color: var(--color-night); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

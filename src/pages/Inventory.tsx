@@ -1,26 +1,39 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { SlidersHorizontal, X, Search, ArrowUpDown } from 'lucide-react'
-import { CARS } from '../data/cars'
-import { BODY_LABEL, MODELS, type BodyType } from '../data/models'
+import { SlidersHorizontal, X, Search } from 'lucide-react'
+import { CARS, belowFipe, bodyOf } from '../data/cars'
+import { BODY_LABEL, type BodyType } from '../data/models'
 import { CarCard } from '../components/CarCard'
+import { BrandMark } from '../components/BrandMark'
+import { SortMenu } from '../components/SortMenu'
 import { km, money } from '../lib/format'
 
-type Sort = 'recent' | 'price-asc' | 'price-desc' | 'km' | 'year'
+type Sort = 'recent' | 'price-asc' | 'price-desc' | 'fipe' | 'km' | 'year'
 const SORTS: Record<Sort, string> = {
   recent: 'Mais recentes',
   'price-asc': 'Menor preço',
   'price-desc': 'Maior preço',
+  fipe: 'Mais abaixo da FIPE',
   km: 'Menor km',
   year: 'Mais novos',
 }
+const SORT_HINTS: Partial<Record<Sort, string>> = {
+  recent: 'Os que chegaram por último',
+  fipe: 'Maior economia sobre a tabela',
+  km: 'Menos rodados primeiro',
+  year: 'Ano-modelo mais recente',
+}
+const SORT_OPTIONS = (Object.keys(SORTS) as Sort[]).map((value) => ({ value, label: SORTS[value], hint: SORT_HINTS[value] }))
 
 const PRICE_MAX = Math.ceil(Math.max(...CARS.map((c) => c.price)) / 10000) * 10000
 const KM_MAX = Math.ceil(Math.max(...CARS.map((c) => c.km)) / 10000) * 10000
 const YEAR_MIN = Math.min(...CARS.map((c) => c.yearModel))
 const YEAR_MAX = Math.max(...CARS.map((c) => c.yearModel))
-const BRANDS = [...new Set(CARS.map((c) => c.brand))].sort()
+// só as marcas que existem no estoque, da que tem mais carros para a que tem menos
+const BRANDS = Object.entries(CARS.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.brand]: (acc[c.brand] ?? 0) + 1 }), {}))
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+const BODIES = (Object.keys(BODY_LABEL) as BodyType[]).filter((b) => CARS.some((c) => bodyOf(c) === b))
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 export default function Inventory() {
@@ -30,6 +43,7 @@ export default function Inventory() {
   const q = sp.get('q') ?? ''
   const body = (sp.get('body') ?? '') as BodyType | ''
   const brand = sp.get('brand') ?? ''
+  const min = Number(sp.get('min') ?? 0)
   const max = Number(sp.get('max') ?? PRICE_MAX)
   const kmMax = Number(sp.get('km') ?? KM_MAX)
   const yearMin = Number(sp.get('year') ?? YEAR_MIN)
@@ -47,12 +61,12 @@ export default function Inventory() {
   const list = useMemo(() => {
     const terms = norm(q).split(/\s+/).filter(Boolean)
     const r = CARS.filter((c) => {
-      const hay = norm(`${c.brand} ${c.model} ${c.version} ${BODY_LABEL[MODELS[c.shape].body]} ${c.fuel} ${c.transmission} ${c.colorName}`)
+      const hay = norm(`${c.brand} ${c.model} ${c.version} ${BODY_LABEL[bodyOf(c)]} ${c.fuel} ${c.transmission} ${c.colorName}`)
       return (
         terms.every((t) => hay.includes(t)) &&
-        (!body || MODELS[c.shape].body === body) &&
+        (!body || bodyOf(c) === body) &&
         (!brand || c.brand === brand) &&
-        c.price <= max && c.km <= kmMax && c.yearModel >= yearMin &&
+        c.price > min && c.price <= max && c.km <= kmMax && c.yearModel >= yearMin &&
         (!trans || (trans === 'Automático' ? c.transmission !== 'Manual' : c.transmission === 'Manual')) &&
         (!fuel || c.fuel === fuel)
       )
@@ -61,66 +75,67 @@ export default function Inventory() {
       recent: (a, b) => b.addedAt.localeCompare(a.addedAt),
       'price-asc': (a, b) => a.price - b.price,
       'price-desc': (a, b) => b.price - a.price,
+      fipe: (a, b) => belowFipe(b) - belowFipe(a),
       km: (a, b) => a.km - b.km,
       year: (a, b) => b.yearModel - a.yearModel,
     }
     return r.sort(by[sort])
-  }, [q, body, brand, max, kmMax, yearMin, trans, fuel, sort])
+  }, [q, body, brand, min, max, kmMax, yearMin, trans, fuel, sort])
 
-  const chips: { k: string; label: string }[] = [
-    q && { k: 'q', label: `“${q}”` },
-    body && { k: 'body', label: BODY_LABEL[body] },
-    brand && { k: 'brand', label: brand },
-    sp.get('max') && { k: 'max', label: `até ${money(max)}` },
-    sp.get('km') && { k: 'km', label: `até ${km(kmMax)}` },
-    sp.get('year') && { k: 'year', label: `a partir de ${yearMin}` },
-    trans && { k: 'trans', label: trans },
-    fuel && { k: 'fuel', label: fuel },
-  ].filter(Boolean) as { k: string; label: string }[]
+  const chips: { k: string[]; label: string }[] = [
+    q && { k: ['q'], label: `“${q}”` },
+    brand && { k: ['brand'], label: brand },
+    (sp.get('min') || sp.get('max')) && { k: ['min', 'max'], label: min ? `${money(min)} a ${money(max)}` : `até ${money(max)}` },
+    sp.get('km') && { k: ['km'], label: `até ${km(kmMax)}` },
+    sp.get('year') && { k: ['year'], label: `a partir de ${yearMin}` },
+    trans && { k: ['trans'], label: trans },
+    fuel && { k: ['fuel'], label: fuel },
+  ].filter(Boolean) as { k: string[]; label: string }[]
+  const clear = (keys: string[]) => { const next = new URLSearchParams(sp); keys.forEach((k) => next.delete(k)); setSp(next, { replace: true }) }
 
-  const pill = (active: boolean) =>
-    `rounded-full border px-3 py-1.5 text-sm transition ${active ? 'border-graphite bg-graphite text-white font-semibold' : 'border-line text-slate-600 hover:border-slate-400'}`
+  const pill = (active: boolean) => `chip ${active ? 'border-night! bg-night! text-white!' : ''}`
 
   const filters = (
-    <div className="space-y-7">
+    <div className="space-y-8">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-widest text-slate-500">Carroceria</div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" className={pill(!body)} onClick={() => set('body', null)}>Todas</button>
-          {(Object.keys(BODY_LABEL) as BodyType[]).filter((b) => CARS.some((c) => MODELS[c.shape].body === b)).map((b) => (
-            <button key={b} type="button" className={pill(body === b)} onClick={() => set('body', body === b ? null : b)}>{BODY_LABEL[b]}</button>
-          ))}
+        <div className="eyebrow text-muted">Marca</div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {BRANDS.map(([b, count]) => {
+            const on = brand === b
+            return (
+              <button key={b} type="button" aria-pressed={on} title={`${b} · ${count} ${count > 1 ? 'carros' : 'carro'}`} onClick={() => set('brand', on ? null : b)}
+                className={`group flex flex-col items-center gap-2 rounded-2xl border px-1.5 pb-2.5 pt-3.5 transition ${on ? 'border-night bg-night text-white' : 'border-line bg-white text-night/75 hover:border-night/40 hover:text-night'}`}>
+                <BrandMark brand={b} className="size-8 transition group-hover:scale-105" />
+                <span className="flex w-full items-baseline justify-center gap-1 text-[12px] font-medium leading-none">
+                  <span className="truncate">{b}</span>
+                  <span className={`num text-[11px] ${on ? 'text-white/55' : 'text-muted'}`}>{count}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
       <div>
-        <div className="text-xs font-semibold uppercase tracking-widest text-slate-500">Marca</div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {BRANDS.map((b) => (
-            <button key={b} type="button" className={pill(brand === b)} onClick={() => set('brand', brand === b ? null : b)}>{b}</button>
-          ))}
-        </div>
+        <div className="flex justify-between"><span className="eyebrow text-muted">Preço máximo</span><span className="num text-sm font-semibold">{money(max)}</span></div>
+        <input type="range" min={60000} max={PRICE_MAX} step={5000} value={max} onChange={(e) => set('max', Number(e.target.value) >= PRICE_MAX ? null : e.target.value)} className="mt-3 w-full" />
       </div>
       <div>
-        <div className="flex justify-between text-xs font-semibold uppercase tracking-widest text-slate-500"><span>Preço máximo</span><span className="text-slate-900 normal-case tracking-normal">{money(max)}</span></div>
-        <input type="range" min={40000} max={PRICE_MAX} step={5000} value={max} onChange={(e) => set('max', Number(e.target.value) >= PRICE_MAX ? null : e.target.value)} className="mt-3 w-full" />
-      </div>
-      <div>
-        <div className="flex justify-between text-xs font-semibold uppercase tracking-widest text-slate-500"><span>Km máxima</span><span className="text-slate-900 normal-case tracking-normal">{km(kmMax)}</span></div>
+        <div className="flex justify-between"><span className="eyebrow text-muted">Km máxima</span><span className="num text-sm font-semibold">{km(kmMax)}</span></div>
         <input type="range" min={10000} max={KM_MAX} step={5000} value={kmMax} onChange={(e) => set('km', Number(e.target.value) >= KM_MAX ? null : e.target.value)} className="mt-3 w-full" />
       </div>
       <div>
-        <div className="flex justify-between text-xs font-semibold uppercase tracking-widest text-slate-500"><span>Ano mínimo</span><span className="text-slate-900">{yearMin}</span></div>
+        <div className="flex justify-between"><span className="eyebrow text-muted">Ano mínimo</span><span className="num text-sm font-semibold">{yearMin}</span></div>
         <input type="range" min={YEAR_MIN} max={YEAR_MAX} step={1} value={yearMin} onChange={(e) => set('year', Number(e.target.value) <= YEAR_MIN ? null : e.target.value)} className="mt-3 w-full" />
       </div>
       <div>
-        <div className="text-xs font-semibold uppercase tracking-widest text-slate-500">Câmbio</div>
-        <div className="mt-2 flex gap-2">
+        <div className="eyebrow text-muted">Câmbio</div>
+        <div className="mt-3 flex gap-2">
           {['Automático', 'Manual'].map((t) => <button key={t} type="button" className={pill(trans === t)} onClick={() => set('trans', trans === t ? null : t)}>{t}</button>)}
         </div>
       </div>
       <div>
-        <div className="text-xs font-semibold uppercase tracking-widest text-slate-500">Combustível</div>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="eyebrow text-muted">Combustível</div>
+        <div className="mt-3 flex flex-wrap gap-2">
           {['Flex', 'Diesel', 'Gasolina', 'Híbrido'].filter((f) => CARS.some((c) => c.fuel === f)).map((f) => (
             <button key={f} type="button" className={pill(fuel === f)} onClick={() => set('fuel', fuel === f ? null : f)}>{f}</button>
           ))}
@@ -130,63 +145,62 @@ export default function Inventory() {
   )
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-      <div className="rounded-3xl bg-white p-4 shadow-soft ring-1 ring-black/[0.04] sm:p-6">
-        <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          <button type="button" onClick={() => set('brand', null)} className={`shrink-0 rounded-2xl border px-5 py-3 text-sm font-extrabold transition ${!brand ? 'border-graphite bg-graphite text-white' : 'border-line hover:border-graphite'}`}>
-            Todas
-          </button>
-          {BRANDS.map((b) => {
-            const count = CARS.filter((c) => c.brand === b).length
-            return (
-              <button key={b} type="button" onClick={() => set('brand', brand === b ? null : b)}
-                className={`shrink-0 rounded-2xl border px-5 py-2 text-left transition ${brand === b ? 'border-graphite bg-graphite text-white' : 'border-line hover:border-graphite'}`}>
-                <div className="text-sm font-extrabold">{b}</div>
-                <div className={`text-[11px] ${brand === b ? 'text-white/70' : 'text-slate-500'}`}>{count} {count === 1 ? 'veículo' : 'veículos'}</div>
-              </button>
-            )
-          })}
+    <div className="container-x pt-10 sm:pt-14">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="eyebrow text-brand">Estoque</p>
+          <h1 className="display mt-3 text-[52px] sm:text-[72px]">
+            {list.length} {list.length === 1 ? 'carro' : 'carros'} <em className="text-muted">{chips.length || body ? 'para você.' : 'no pátio.'}</em>
+          </h1>
         </div>
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <div className="flex flex-1 items-center gap-2 rounded-full border border-line bg-ink px-4 focus-within:border-slate-400">
-            <Search className="size-4.5 text-slate-400" />
-            <input value={q} onChange={(e) => set('q', e.target.value)} placeholder="Pesquisar marca, modelo, versão ou cor" className="h-12 w-full bg-transparent text-sm outline-none" aria-label="Pesquisar" />
-            {q && <button type="button" onClick={() => set('q', null)} aria-label="Limpar busca"><X className="size-4 text-slate-400" /></button>}
-          </div>
+        <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
+          <label className="flex flex-1 items-center gap-2 rounded-full border border-line bg-white px-5 focus-within:border-night/40 lg:w-96">
+            <Search className="size-[18px] text-muted" />
+            <input value={q} onChange={(e) => set('q', e.target.value)} placeholder="Marca, modelo, versão ou cor" className="h-12 w-full bg-transparent text-[15px] outline-none placeholder:text-muted" aria-label="Pesquisar" />
+            {q && <button type="button" onClick={() => set('q', null)} aria-label="Limpar busca"><X className="size-4 text-muted" /></button>}
+          </label>
           <div className="flex gap-2">
-            <button type="button" onClick={() => setOpen(true)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-graphite px-5 py-3 text-sm font-bold transition hover:bg-graphite hover:text-white sm:flex-none">
-              <SlidersHorizontal className="size-4" /> Filtrar {chips.length > 0 && <span className="grid size-5 place-items-center rounded-full bg-brand text-[11px] font-bold text-white">{chips.length}</span>}
+            <button type="button" onClick={() => setOpen(true)} className="btn-outline flex-1 bg-white px-5 sm:flex-none">
+              <SlidersHorizontal className="size-4" /> Filtros {chips.length > 0 && <span className="grid size-5 place-items-center rounded-full bg-brand text-[11px] font-bold text-white">{chips.length}</span>}
             </button>
-            <label className="relative inline-flex flex-1 cursor-pointer items-center gap-2 rounded-full border border-graphite px-5 py-3 text-sm font-bold sm:flex-none">
-              <ArrowUpDown className="size-4" />
-              <select value={sort} onChange={(e) => set('sort', e.target.value === 'recent' ? null : e.target.value)} className="cursor-pointer appearance-none bg-transparent outline-none" aria-label="Ordenar por">
-                {(Object.keys(SORTS) as Sort[]).map((s) => <option key={s} value={s}>{SORTS[s]}</option>)}
-              </select>
-            </label>
+            <SortMenu value={sort} options={SORT_OPTIONS} onChange={(v) => set('sort', v === 'recent' ? null : v)} className="flex-1 sm:flex-none" />
           </div>
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        <p className="mr-2 text-sm text-slate-600"><span className="font-extrabold text-slate-900">{list.length}</span> {list.length === 1 ? 'veículo encontrado' : 'veículos encontrados'}</p>
-        {chips.map((c) => (
-          <button key={c.k} type="button" onClick={() => set(c.k, null)} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold shadow-sm ring-1 ring-line hover:ring-slate-400">
-            {c.label} <X className="size-3" />
-          </button>
-        ))}
-        {chips.length > 0 && <button type="button" onClick={() => setSp({}, { replace: true })} className="px-2 text-xs font-bold text-brand hover:underline">Limpar tudo</button>}
+      <div className="no-scrollbar -mx-5 mt-8 flex gap-2 overflow-x-auto border-b border-line px-5 pb-5 sm:mx-0 sm:px-0">
+        <button type="button" onClick={() => set('body', null)} className={`shrink-0 ${pill(!body)}`}>Todos</button>
+        {BODIES.map((b) => {
+          const count = CARS.filter((c) => bodyOf(c) === b).length
+          return (
+            <button key={b} type="button" onClick={() => set('body', body === b ? null : b)} className={`shrink-0 ${pill(body === b)}`}>
+              {BODY_LABEL[b]} <span className={body === b ? 'text-white/60' : 'text-muted'}>{count}</span>
+            </button>
+          )
+        })}
       </div>
 
-      <div className="mt-5">
+      {chips.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          {chips.map((c) => (
+            <button key={c.label} type="button" onClick={() => clear(c.k)} className="inline-flex items-center gap-1.5 rounded-full bg-night px-3 py-1.5 text-xs font-medium text-white hover:bg-night-3">
+              {c.label} <X className="size-3" />
+            </button>
+          ))}
+          <button type="button" onClick={() => setSp({}, { replace: true })} className="px-2 text-xs font-semibold text-brand hover:underline">Limpar tudo</button>
+        </div>
+      )}
+
+      <div className="mt-10">
         {list.length ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((c, k) => <CarCard key={c.id} car={c} index={k} />)}
           </div>
         ) : (
-          <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <p className="text-xl font-extrabold">Nenhum carro com esses filtros</p>
-            <p className="mt-1 text-slate-500">Tente ampliar a faixa de preço ou remover algum filtro.</p>
-            <button type="button" onClick={() => setSp({}, { replace: true })} className="mt-5 rounded-full bg-graphite px-6 py-3 text-sm font-bold text-white hover:bg-brand">Ver todo o estoque</button>
+          <div className="rounded-[26px] border border-dashed border-line bg-white p-14 text-center">
+            <p className="display text-[36px]">Nenhum carro com esses filtros</p>
+            <p className="mt-2 text-muted">Tente ampliar a faixa de preço ou remover algum filtro. Também podemos buscar o carro para você.</p>
+            <button type="button" onClick={() => setSp({}, { replace: true })} className="btn-dark mt-7">Ver todo o estoque</button>
           </div>
         )}
       </div>
@@ -194,18 +208,18 @@ export default function Inventory() {
       <AnimatePresence>
         {open && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/40" onClick={() => setOpen(false)} />
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
             <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 320 }}
-              className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col bg-white shadow-2xl" role="dialog" aria-label="Filtros">
-              <div className="flex items-center justify-between border-b border-line px-5 py-4">
-                <h2 className="text-lg font-extrabold">Filtrar</h2>
-                <button type="button" onClick={() => setOpen(false)} className="grid size-9 place-items-center rounded-full bg-ink-3" aria-label="Fechar"><X className="size-4.5" /></button>
+              className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col bg-paper shadow-2xl" role="dialog" aria-label="Filtros">
+              <div className="flex items-center justify-between border-b border-line px-6 py-5">
+                <h2 className="display text-[32px]">Filtros</h2>
+                <button type="button" onClick={() => setOpen(false)} className="grid size-10 place-items-center rounded-full bg-white" aria-label="Fechar"><X className="size-[18px]" /></button>
               </div>
-              <div className="flex-1 overflow-y-auto p-5">{filters}</div>
+              <div className="flex-1 overflow-y-auto p-6">{filters}</div>
               <div className="flex gap-2 border-t border-line p-4">
-                <button type="button" onClick={() => setSp({}, { replace: true })} className="rounded-full border border-line px-5 py-3 text-sm font-bold">Limpar</button>
-                <button type="button" onClick={() => setOpen(false)} className="flex-1 rounded-full bg-graphite py-3 text-sm font-bold text-white hover:bg-brand">
-                  Ver {list.length} {list.length === 1 ? 'veículo' : 'veículos'}
+                <button type="button" onClick={() => setSp({}, { replace: true })} className="btn-outline bg-white">Limpar</button>
+                <button type="button" onClick={() => setOpen(false)} className="btn-dark flex-1">
+                  Ver {list.length} {list.length === 1 ? 'carro' : 'carros'}
                 </button>
               </div>
             </motion.div>
