@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Heart, Scale, Menu, X, MapPin, Clock, Phone, ArrowUpRight } from 'lucide-react'
 import { STORE, whatsappLink, type Seller } from '../config'
 import { useGarage } from '../lib/garage'
+import { irPara } from '../lib/scroll'
 import { useToasts } from '../lib/toast'
 import { getCar } from '../data/cars'
 import { InstagramIcon, Logo, WhatsAppIcon } from './icons'
@@ -44,7 +45,7 @@ function Header() {
           <NavLink to="/estoque" className={link}>Estoque</NavLink>
           <a href={whatsappLink(SELL)} target="_blank" rel="noreferrer" className={link({ isActive: false })}>Venda seu carro</a>
           <a href={whatsappLink(FINANCE)} target="_blank" rel="noreferrer" className={link({ isActive: false })}>Financiamento</a>
-          <Link to="/#visite" className={link({ isActive: false })}>Onde estamos</Link>
+          <Link to="/" state={{ secao: 'visite' }} className={link({ isActive: false })}>Onde estamos</Link>
         </nav>
         <div className="ml-auto hidden items-center gap-6 lg:flex">
           <NavLink to="/favoritos" className={link} title="Favoritos" aria-label="Favoritos"><span className="relative inline-flex"><Heart className="size-[18px]" />{counter(favorites.length)}</span></NavLink>
@@ -261,13 +262,19 @@ function SellerPicker() {
 
 export default function Layout() {
   const loc = useLocation()
+  const navigate = useNavigate()
+  // seção de destino vem no "state" da navegação (não aparece no endereço)
+  const secao = (loc.state as { secao?: string } | null)?.secao
   useEffect(() => {
     if (loc.hash) {
-      const el = document.getElementById(loc.hash.slice(1))
-      if (el) return void setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 50)
+      // link antigo com #secao: tira o # do endereço e rola até a seção
+      navigate({ pathname: loc.pathname, search: loc.search }, { replace: true, state: { secao: decodeURIComponent(loc.hash.slice(1)) } })
+      return
     }
+    if (secao) return void setTimeout(() => irPara(secao), 50)
     window.scrollTo({ top: 0 })
-  }, [loc.pathname, loc.hash])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.pathname, loc.hash, secao ? loc.key : ''])
   const home = loc.pathname === '/'
   return (
     <div className="flex min-h-dvh flex-col">

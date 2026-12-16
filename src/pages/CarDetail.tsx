@@ -14,6 +14,7 @@ import { arrivedLabel, dec, isNew, installment, km, money, money2, n } from '../
 import { toast } from '../lib/toast'
 import { STORE, referenceDown, referenceInstallment, whatsappLink } from '../config'
 import { WhatsAppIcon } from '../components/icons'
+import { irPara } from '../lib/scroll'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -67,7 +68,7 @@ function PricePanel({ car, msg }: { car: Car; msg: string }) {
         </div>
       )}
       <p className="mt-4 text-sm text-muted">
-        ou <b className="num font-semibold text-night">48x de {money(pmt)}</b> com 30% de entrada.* <a href="#financiamento" className="underline decoration-line underline-offset-4 hover:decoration-night">Simular</a>
+        ou <b className="num font-semibold text-night">48x de {money(pmt)}</b> com 30% de entrada.* <button type="button" onClick={() => irPara('financiamento')} className="underline decoration-line underline-offset-4 hover:decoration-night">Simular</button>
       </p>
 
       <div className="mt-6 space-y-2">
