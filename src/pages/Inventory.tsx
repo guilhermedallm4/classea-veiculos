@@ -6,7 +6,6 @@ import { CARS, belowFipe, bodyOf } from '../data/cars'
 import { BODY_LABEL, type BodyType } from '../data/models'
 import { CarCard } from '../components/CarCard'
 import { BrandMark } from '../components/BrandMark'
-import { BodyIcon } from '../components/BodyIcon'
 import { SortMenu } from '../components/SortMenu'
 import { km, money } from '../lib/format'
 
@@ -34,6 +33,7 @@ const YEAR_MAX = Math.max(...CARS.map((c) => c.yearModel))
 // só as marcas que existem no estoque, da que tem mais carros para a que tem menos
 const BRANDS = Object.entries(CARS.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.brand]: (acc[c.brand] ?? 0) + 1 }), {}))
   .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+const MARCAS_VISIVEIS = 9
 const BODIES = (Object.keys(BODY_LABEL) as BodyType[]).filter((b) => CARS.some((c) => bodyOf(c) === b))
 const FUELS = ['Flex', 'Diesel', 'Gasolina', 'Híbrido'].filter((f) => CARS.some((c) => c.fuel === f))
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -92,7 +92,6 @@ export default function Inventory() {
   }, [q, body, brand, min, max, kmMax, yearMin, trans, fuel])
   const nMarca = useMemo(() => contar(CARS.filter((c) => passa(c, 'brand')), (c) => c.brand), [passa])
   const nCarroceria = useMemo(() => contar(CARS.filter((c) => passa(c, 'body')), (c) => bodyOf(c)), [passa])
-  const totalCarrocerias = useMemo(() => CARS.filter((c) => passa(c, 'body')).length, [passa])
   const nCambio = useMemo(() => contar(CARS.filter((c) => passa(c, 'trans')), transOf), [passa])
   const nCombustivel = useMemo(() => contar(CARS.filter((c) => passa(c, 'fuel')), (c) => c.fuel), [passa])
 
@@ -119,6 +118,7 @@ export default function Inventory() {
     trans && { k: ['trans'], label: trans },
     fuel && { k: ['fuel'], label: fuel },
   ].filter(Boolean) as { k: string[]; label: string }[]
+  const limparTudo = () => setSp(sort !== 'recent' ? { sort } : {}, { replace: true })
   const clear = (keys: string[]) => { const next = new URLSearchParams(sp); keys.forEach((k) => next.delete(k)); setSp(next, { replace: true }) }
 
   const pill = (active: boolean) => `chip ${active ? 'border-night! bg-night! text-white!' : ''}`
@@ -131,26 +131,25 @@ export default function Inventory() {
   const filters = (
     <div className="space-y-8">
       <div>
-        <div className="eyebrow text-muted">Carroceria</div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="eyebrow text-muted">Categoria</div>
+        <div className="mt-3 flex flex-wrap gap-2">
           {BODIES.map((b) => {
-            const on = body === b, count = nCarroceria(b), vazio = !on && count === 0
+            const on = body === b, count = nCarroceria(b)
             return (
-              <button key={b} type="button" aria-pressed={on} disabled={vazio} title={vazio ? `${BODY_LABEL[b]}: nenhum carro com os filtros atuais` : undefined} onClick={() => set('body', on ? null : b)} className={tile(on, vazio)}>
-                {on && marcado}
-                <BodyIcon body={b} className={`h-8 w-[72px] ${on ? 'text-night' : 'text-night/70'}`} />
-                <span className="flex items-baseline gap-1 text-[12.5px] leading-none">
-                  <span className={on ? 'font-semibold' : 'font-medium text-night/80'}>{BODY_LABEL[b]}</span>
-                  <span className="num text-[11px] text-muted">{count}</span>
-                </span>
+              <button key={b} type="button" aria-pressed={on} disabled={!on && count === 0} title={!on && count === 0 ? `${BODY_LABEL[b]}: nenhum carro com os filtros atuais` : undefined} onClick={() => set('body', on ? null : b)} className={pillF(on, count)}>
+                {BODY_LABEL[b]} <span className={on ? 'text-white/60' : 'text-muted'}>{count}</span>
               </button>
             )
           })}
         </div>
       </div>
       <div>
-        <div className="eyebrow text-muted">Marca</div>
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="flex items-baseline justify-between">
+          <span className="eyebrow text-muted">Marca</span>
+          {BRANDS.length > MARCAS_VISIVEIS && <span className="text-[11.5px] text-muted">{BRANDS.length} marcas · role para ver todas</span>}
+        </div>
+        {/* até 3 linhas à vista; com mais marcas a lista rola por dentro (a 4ª linha aparece pela metade, indicando que há mais) */}
+        <div className={`-mx-1 mt-3 grid max-h-[300px] grid-cols-3 gap-2 overflow-y-auto overscroll-contain p-1 ${BRANDS.length > MARCAS_VISIVEIS ? 'scroll-fino pr-2' : ''}`}>
           {BRANDS.map(([b]) => {
             const on = brand === b, count = nMarca(b), vazio = !on && count === 0
             return (
@@ -225,26 +224,18 @@ export default function Inventory() {
         </div>
       </div>
 
-      <div className="no-scrollbar -mx-5 mt-8 flex gap-2 overflow-x-auto border-b border-line px-5 pb-5 sm:mx-0 sm:px-0">
-        <button type="button" onClick={() => set('body', null)} className={`shrink-0 ${pill(!body)}`}>Todos <span className={!body ? 'text-white/60' : 'text-muted'}>{totalCarrocerias}</span></button>
-        {BODIES.map((b) => {
-          const count = nCarroceria(b)
-          return (
-            <button key={b} type="button" disabled={body !== b && count === 0} onClick={() => set('body', body === b ? null : b)} className={`shrink-0 ${pillF(body === b, count)}`}>
-              {BODY_LABEL[b]} <span className={body === b ? 'text-white/60' : 'text-muted'}>{count}</span>
-            </button>
-          )
-        })}
-      </div>
-
+      <div className="mt-8 border-t border-line" />
       {chips.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="mt-5 flex flex-wrap items-center gap-2" aria-label="Filtros aplicados">
+          <span className="mr-1 text-[13px] text-muted">Filtrando por</span>
           {chips.map((c) => (
-            <button key={c.label} type="button" onClick={() => clear(c.k)} className="inline-flex items-center gap-1.5 rounded-full bg-night px-3 py-1.5 text-xs font-medium text-white hover:bg-night-3">
-              {c.label} <X className="size-3" />
+            <button key={c.label} type="button" onClick={() => clear(c.k)} aria-label={`Remover filtro ${c.label}`} className="inline-flex items-center gap-1.5 rounded-full bg-night py-1.5 pl-3.5 pr-2.5 text-[13px] font-medium text-white transition hover:bg-night-3">
+              {c.label} <X className="size-3.5 text-white/60" />
             </button>
           ))}
-          <button type="button" onClick={() => setSp({}, { replace: true })} className="px-2 text-xs font-semibold text-brand hover:underline">Limpar tudo</button>
+          <button type="button" onClick={limparTudo} className="ml-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-brand transition hover:bg-brand/5">
+            <X className="size-3.5" /> Limpar {chips.length > 1 ? 'todos' : 'filtro'}
+          </button>
         </div>
       )}
 
@@ -257,7 +248,7 @@ export default function Inventory() {
           <div className="rounded-[26px] border border-dashed border-line bg-white p-14 text-center">
             <p className="display text-[36px]">Nenhum carro com esses filtros</p>
             <p className="mt-2 text-muted">Tente ampliar a faixa de preço ou remover algum filtro. Também podemos buscar o carro para você.</p>
-            <button type="button" onClick={() => setSp({}, { replace: true })} className="btn-dark mt-7">Ver todo o estoque</button>
+            <button type="button" onClick={limparTudo} className="btn-dark mt-7">Ver todo o estoque</button>
           </div>
         )}
       </div>
@@ -274,7 +265,7 @@ export default function Inventory() {
               </div>
               <div className="flex-1 overflow-y-auto p-6">{filters}</div>
               <div className="flex gap-2 border-t border-line p-4">
-                <button type="button" onClick={() => setSp({}, { replace: true })} className="btn-outline bg-white">Limpar</button>
+                <button type="button" onClick={limparTudo} className="btn-outline bg-white">Limpar</button>
                 <button type="button" onClick={() => setOpen(false)} className="btn-dark flex-1">
                   Ver {list.length} {list.length === 1 ? 'carro' : 'carros'}
                 </button>

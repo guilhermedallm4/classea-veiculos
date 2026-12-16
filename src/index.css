@@ -74,3 +74,7 @@ input[type="range"] { accent-color: var(--color-night); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+/* barra de rolagem discreta para listas internas (ex.: marcas no filtro) */
+.scroll-fino { scrollbar-width: thin; scrollbar-color: #cfcac1 transparent; }
+.scroll-fino::-webkit-scrollbar { width: 6px; }
+.scroll-fino::-webkit-scrollbar-thumb { background: #cfcac1; border-radius: 99px; }

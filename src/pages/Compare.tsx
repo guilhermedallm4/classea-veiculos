@@ -13,7 +13,7 @@ const ROWS: Row[] = [
   { label: 'Abaixo da FIPE', get: (c) => (belowFipe(c) ? money(belowFipe(c)) : '—'), num: (c) => belowFipe(c), better: 'high' },
   { label: 'Ano', get: (c) => `${c.yearFab}/${c.yearModel}`, num: (c) => c.yearModel, better: 'high' },
   { label: 'Quilometragem', get: (c) => km(c.km), num: (c) => c.km, better: 'low' },
-  { label: 'Carroceria', get: (c) => BODY_LABEL[MODELS[c.shape].body] },
+  { label: 'Categoria', get: (c) => BODY_LABEL[MODELS[c.shape].body] },
   { label: 'Motor', get: (c) => c.specs.engine },
   { label: 'Potência', get: (c) => c.specs.power, num: (c) => parseFloat(c.specs.power), better: 'high' },
   { label: 'Câmbio', get: (c) => c.transmission },
